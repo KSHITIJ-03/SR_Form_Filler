@@ -1,65 +1,254 @@
-console.log("CONTENT SCRIPT LOADED");
-chrome.runtime.onMessage.addListener(function (request, sender, sendResponse) {
+// ======================================================
+// SR AUTO CREATOR
+// Helper Functions
+// ======================================================
 
-    if (request.action !== "fillForm")
+console.log("SR Auto Creator Loaded");
+
+//-------------------------------------------------------
+// Sleep
+//-------------------------------------------------------
+function sleep(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+//-------------------------------------------------------
+// Wait for Element
+//-------------------------------------------------------
+async function waitForElement(selector, timeout = 10000) {
+
+    const start = Date.now();
+
+    while (Date.now() - start < timeout) {
+
+        const element = document.querySelector(selector);
+
+        if (element)
+            return element;
+
+        await sleep(200);
+    }
+
+    throw new Error("Element not found : " + selector);
+}
+
+//-------------------------------------------------------
+// Trigger Angular / Select2 Events
+//-------------------------------------------------------
+function triggerEvents(element) {
+
+    element.dispatchEvent(new Event("input", {
+        bubbles: true
+    }));
+
+    element.dispatchEvent(new Event("change", {
+        bubbles: true
+    }));
+
+    element.dispatchEvent(new KeyboardEvent("keyup", {
+        bubbles: true
+    }));
+
+    element.dispatchEvent(new KeyboardEvent("keydown", {
+        bubbles: true
+    }));
+
+    element.dispatchEvent(new KeyboardEvent("keypress", {
+        bubbles: true
+    }));
+
+}
+
+//-------------------------------------------------------
+// Fill Normal Input
+//-------------------------------------------------------
+async function setInput(id, value) {
+
+    console.log("Setting :", id, value);
+
+    const element = await waitForElement("#" + id);
+
+    element.focus();
+
+    element.value = value;
+
+    triggerEvents(element);
+
+    await sleep(300);
+
+}
+
+//-------------------------------------------------------
+// Click Element
+//-------------------------------------------------------
+async function clickElement(selector) {
+
+    const element = await waitForElement(selector);
+
+    element.scrollIntoView({
+        behavior: "smooth",
+        block: "center"
+    });
+
+    await sleep(300);
+
+    element.click();
+
+    await sleep(500);
+
+}
+
+//-------------------------------------------------------
+// Wait Until Loading Ends
+//-------------------------------------------------------
+async function waitForSelect2() {
+
+    let count = 0;
+
+    while (count < 30) {
+
+        const drop = document.querySelector(".select2-drop-active");
+
+        if (drop)
+            return drop;
+
+        await sleep(200);
+
+        count++;
+    }
+
+    throw new Error("Select2 popup did not open.");
+
+}
+
+//-------------------------------------------------------
+// Generic Select2 Dropdown
+//-------------------------------------------------------
+async function selectDropdown(inputAriaLabel, optionText) {
+
+    console.log("Selecting :", optionText);
+
+    //---------------------------------------------------
+    // Find dropdown input
+    //---------------------------------------------------
+
+    const combo = document.querySelector(
+        `input[aria-label="${inputAriaLabel}"]`
+    );
+
+    if (!combo) {
+
+        console.error(inputAriaLabel + " not found");
+
         return;
+    }
 
-    function setValue(id, value) {
+    combo.click();
 
-        const element = document.getElementById(id);
+    //---------------------------------------------------
+    // Wait popup
+    //---------------------------------------------------
 
-        if (!element) {
-            console.log(id + " NOT FOUND");
-            return;
-        }
+    const popup = await waitForSelect2();
 
-        element.focus();
+    //---------------------------------------------------
+    // Search box
+    //---------------------------------------------------
 
-        element.value = value;
+    const search =
+        popup.querySelector(".select2-input");
 
-        element.dispatchEvent(new Event("input", { bubbles: true }));
-        element.dispatchEvent(new Event("change", { bubbles: true }));
-        element.dispatchEvent(new KeyboardEvent("keyup", { bubbles: true }));
-        element.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true }));
+    if (search) {
 
-        console.log(id + " filled");
+        search.focus();
+
+        search.value = optionText;
+
+        triggerEvents(search);
+
+        await sleep(800);
 
     }
 
-    // WBS
-    setValue(
-        "sp_formfield_acn_charge_code",
-        "CUCJ5001"
-    );
+    //---------------------------------------------------
+    // Find option
+    //---------------------------------------------------
 
-    // Short Description
-    setValue(
-        "sp_formfield_var_short_desc",
-        request.shortDescription
-    );
+    const options =
+        popup.querySelectorAll(".select2-result-label");
 
-    // Long Description
-    setValue(
-        "sp_formfield_var_long_desc",
-        request.longDescription
-    );
+    for (const option of options) {
 
-    // Start Date
-    setValue(
-        "sp_formfield_var_request_start_date",
-        request.startDate
-    );
+        if (
+            option.innerText
+                .trim()
+                .toLowerCase()
+                .includes(optionText.toLowerCase())
+        ) {
 
-    // End Date
-    setValue(
-        "sp_formfield_var_request_end_date",
-        request.endDate
-    );
+            option.click();
 
-    alert("Basic fields filled.");
+            console.log(optionText + " Selected");
 
-    sendResponse({
-        status: "success"
-    });
+            await sleep(1200);
 
-});
+            return;
+
+        }
+
+    }
+
+    console.error(optionText + " Not Found");
+
+}
+
+//-------------------------------------------------------
+// Wait Until Field Gets Value
+//-------------------------------------------------------
+async function waitUntilFilled(id, timeout = 10000) {
+
+    const start = Date.now();
+
+    while (Date.now() - start < timeout) {
+
+        const element =
+            document.getElementById(id);
+
+        if (
+            element &&
+            element.value &&
+            element.value.trim() !== ""
+        ) {
+
+            console.log(id + " populated");
+
+            return;
+
+        }
+
+        await sleep(500);
+
+    }
+
+    console.warn(id + " did not populate.");
+
+}
+
+//-------------------------------------------------------
+// Check Checkbox
+//-------------------------------------------------------
+async function checkCheckbox(id) {
+
+    const checkbox =
+        await waitForElement("#" + id);
+
+    if (!checkbox.checked) {
+
+        checkbox.click();
+
+    }
+
+}
+
+///////////////////////////////////////
+
