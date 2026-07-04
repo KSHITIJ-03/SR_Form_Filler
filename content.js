@@ -498,26 +498,14 @@ async function selectDropdown(label, value) {
 
     logStep("Selecting : " + label);
 
-    //----------------------------------------------------
-    // Find hidden Select2 input
-    //----------------------------------------------------
-
     const input =
         await findSelect2(label);
-
-    //----------------------------------------------------
-    // Find visible Select2 container
-    //----------------------------------------------------
 
     const container =
         input.closest(".select2-container");
 
     if (!container)
         throw new Error("Container not found.");
-
-    //----------------------------------------------------
-    // Click visible Select2 choice
-    //----------------------------------------------------
 
     const choice =
         container.querySelector(".select2-choice");
@@ -537,21 +525,9 @@ async function selectDropdown(label, value) {
 
     choice.click();
 
-    //----------------------------------------------------
-    // Wait popup
-    //----------------------------------------------------
-
     await waitForDropdown();
 
-    //----------------------------------------------------
-    // Search value
-    //----------------------------------------------------
-
     await searchDropdown(value);
-
-    //----------------------------------------------------
-    // Click value
-    //----------------------------------------------------
 
     await clickDropdownValue(value);
 
