@@ -252,3 +252,168 @@ async function checkCheckbox(id) {
 
 ///////////////////////////////////////
 
+//======================================================
+// MAIN AUTOMATION
+//======================================================
+
+chrome.runtime.onMessage.addListener(async (request, sender, sendResponse) => {
+
+    if (request.action !== "fillForm")
+        return;
+
+    try {
+
+        console.log("Starting SR Automation...");
+
+        //--------------------------------------------------
+        // SAP Close Related
+        //--------------------------------------------------
+
+        await selectDropdown(
+            "SAP Close Related",
+            "No"
+        );
+
+        //--------------------------------------------------
+        // Type Of Project
+        //--------------------------------------------------
+
+        await selectDropdown(
+            "Type of Project",
+            "Operations"
+        );
+
+        //--------------------------------------------------
+        // Environment
+        //--------------------------------------------------
+
+        await selectDropdown(
+            "Environment",
+            "Production"
+        );
+
+        //--------------------------------------------------
+        // Request Start Date
+        //--------------------------------------------------
+
+        await setInput(
+            "sp_formfield_var_request_start_date",
+            request.startDate
+        );
+
+        await sleep(1500);
+
+        //--------------------------------------------------
+        // Request End Date
+        //--------------------------------------------------
+
+        await setInput(
+            "sp_formfield_var_request_end_date",
+            request.endDate
+        );
+
+        await sleep(1000);
+
+        //--------------------------------------------------
+        // WBS
+        //--------------------------------------------------
+
+        await setInput(
+            "sp_formfield_acn_charge_code",
+            "CUCJ5001"
+        );
+
+        await sleep(800);
+
+        //--------------------------------------------------
+        // Request Category
+        //--------------------------------------------------
+
+        await selectDropdown(
+            "Request Category",
+            "BI&A-Tech for CF"
+        );
+
+        //--------------------------------------------------
+        // Request Type
+        //--------------------------------------------------
+
+        await selectDropdown(
+            "Request Type",
+            "Data Refresh"
+        );
+
+        //--------------------------------------------------
+        // Request Activity Type
+        //--------------------------------------------------
+
+        await selectDropdown(
+            "Request Activity Type",
+            "BAU Data Refresh"
+        );
+
+        //--------------------------------------------------
+        // Application
+        //--------------------------------------------------
+
+        await selectDropdown(
+            "Application",
+            "BI&A - Tech for CF"
+        );
+
+        //--------------------------------------------------
+        // Wait until AIR ID auto-populates
+        //--------------------------------------------------
+
+        await waitUntilFilled("sp_formfield_var_air_id");
+
+        await sleep(1000);
+
+        //--------------------------------------------------
+        // Short Description
+        //--------------------------------------------------
+
+        await setInput(
+            "sp_formfield_var_short_desc",
+            request.shortDescription
+        );
+
+        //--------------------------------------------------
+        // Long Description
+        //--------------------------------------------------
+
+        await setInput(
+            "sp_formfield_var_long_desc",
+            request.longDescription
+        );
+
+        //--------------------------------------------------
+        // Finished
+        //--------------------------------------------------
+
+        console.log("SR Automation Completed.");
+
+        alert("SR Form Filled Successfully.");
+
+        sendResponse({
+            status: "success"
+        });
+
+    }
+    catch (error) {
+
+        console.error(error);
+
+        alert(error.message);
+
+        sendResponse({
+            status: "failed",
+            error: error.message
+        });
+
+    }
+
+    return true;
+
+});
+
