@@ -490,38 +490,72 @@ async function clickDropdownValue(value) {
 // Generic Select2 Function
 //---------------------------------------------------------
 
-async function selectDropdown(
-    label,
-    value
-) {
+//---------------------------------------------------------
+// Generic Select2 Function
+//---------------------------------------------------------
 
-    logStep(
-        "Selecting " + label
-    );
+async function selectDropdown(label, value) {
 
-    const combo =
+    logStep("Selecting : " + label);
+
+    //----------------------------------------------------
+    // Find hidden Select2 input
+    //----------------------------------------------------
+
+    const input =
         await findSelect2(label);
 
-    combo.scrollIntoView({
+    //----------------------------------------------------
+    // Find visible Select2 container
+    //----------------------------------------------------
+
+    const container =
+        input.closest(".select2-container");
+
+    if (!container)
+        throw new Error("Container not found.");
+
+    //----------------------------------------------------
+    // Click visible Select2 choice
+    //----------------------------------------------------
+
+    const choice =
+        container.querySelector(".select2-choice");
+
+    if (!choice)
+        throw new Error("Select2 choice not found.");
+
+    choice.scrollIntoView({
+
         behavior: "smooth",
+
         block: "center"
+
     });
 
     await sleep(300);
 
-    combo.focus();
+    choice.click();
 
-    combo.click();
+    //----------------------------------------------------
+    // Wait popup
+    //----------------------------------------------------
 
-    await sleep(500);
+    await waitForDropdown();
+
+    //----------------------------------------------------
+    // Search value
+    //----------------------------------------------------
 
     await searchDropdown(value);
 
+    //----------------------------------------------------
+    // Click value
+    //----------------------------------------------------
+
     await clickDropdownValue(value);
 
-    finished(
-        label + " Selected"
-    );
+    finished(label + " Selected");
 
 }
 
