@@ -1,21 +1,29 @@
-// ======================================================
+// =========================================================
 // SR AUTO CREATOR
-// Helper Functions
-// ======================================================
+// CONTENT.JS
+// PART A
+// =========================================================
 
-console.log("SR Auto Creator Loaded");
+console.clear();
+console.log("======================================");
+console.log("SR AUTO CREATOR LOADED");
+console.log("======================================");
 
-//-------------------------------------------------------
+// ---------------------------------------------------------
 // Sleep
-//-------------------------------------------------------
+// ---------------------------------------------------------
+
 function sleep(ms) {
+
     return new Promise(resolve => setTimeout(resolve, ms));
+
 }
 
-//-------------------------------------------------------
-// Wait for Element
-//-------------------------------------------------------
-async function waitForElement(selector, timeout = 10000) {
+// ---------------------------------------------------------
+// Wait Until Element Exists
+// ---------------------------------------------------------
+
+async function waitForElement(selector, timeout = 15000) {
 
     const start = Date.now();
 
@@ -27,46 +35,100 @@ async function waitForElement(selector, timeout = 10000) {
             return element;
 
         await sleep(200);
+
     }
 
     throw new Error("Element not found : " + selector);
+
 }
 
-//-------------------------------------------------------
-// Trigger Angular / Select2 Events
-//-------------------------------------------------------
+// ---------------------------------------------------------
+// Wait Until Element Is Enabled
+// ---------------------------------------------------------
+
+async function waitUntilEnabled(selector, timeout = 15000) {
+
+    const start = Date.now();
+
+    while (Date.now() - start < timeout) {
+
+        const element = document.querySelector(selector);
+
+        if (
+            element &&
+            !element.disabled
+        ) {
+
+            return element;
+
+        }
+
+        await sleep(250);
+
+    }
+
+    throw new Error(selector + " never became enabled.");
+
+}
+
+// ---------------------------------------------------------
+// Trigger Angular Events
+// ---------------------------------------------------------
+
 function triggerEvents(element) {
 
-    element.dispatchEvent(new Event("input", {
-        bubbles: true
-    }));
+    element.dispatchEvent(
+        new Event("input", {
+            bubbles: true
+        })
+    );
 
-    element.dispatchEvent(new Event("change", {
-        bubbles: true
-    }));
+    element.dispatchEvent(
+        new Event("change", {
+            bubbles: true
+        })
+    );
 
-    element.dispatchEvent(new KeyboardEvent("keyup", {
-        bubbles: true
-    }));
+    element.dispatchEvent(
+        new KeyboardEvent("keydown", {
+            bubbles: true
+        })
+    );
 
-    element.dispatchEvent(new KeyboardEvent("keydown", {
-        bubbles: true
-    }));
+    element.dispatchEvent(
+        new KeyboardEvent("keyup", {
+            bubbles: true
+        })
+    );
 
-    element.dispatchEvent(new KeyboardEvent("keypress", {
-        bubbles: true
-    }));
+    element.dispatchEvent(
+        new KeyboardEvent("keypress", {
+            bubbles: true
+        })
+    );
 
 }
 
-//-------------------------------------------------------
-// Fill Normal Input
-//-------------------------------------------------------
+// ---------------------------------------------------------
+// Set Textbox
+// ---------------------------------------------------------
+
 async function setInput(id, value) {
 
-    console.log("Setting :", id, value);
+    console.log("Setting :", id);
 
-    const element = await waitForElement("#" + id);
+    const element =
+        await waitForElement("#" + id);
+
+    element.scrollIntoView({
+
+        behavior: "smooth",
+
+        block: "center"
+
+    });
+
+    await sleep(300);
 
     element.focus();
 
@@ -74,138 +136,36 @@ async function setInput(id, value) {
 
     triggerEvents(element);
 
-    await sleep(300);
-
-}
-
-//-------------------------------------------------------
-// Click Element
-//-------------------------------------------------------
-async function clickElement(selector) {
-
-    const element = await waitForElement(selector);
-
-    element.scrollIntoView({
-        behavior: "smooth",
-        block: "center"
-    });
-
-    await sleep(300);
-
-    element.click();
-
     await sleep(500);
 
-}
-
-//-------------------------------------------------------
-// Wait Until Loading Ends
-//-------------------------------------------------------
-async function waitForSelect2() {
-
-    let count = 0;
-
-    while (count < 30) {
-
-        const drop = document.querySelector(".select2-drop-active");
-
-        if (drop)
-            return drop;
-
-        await sleep(200);
-
-        count++;
-    }
-
-    throw new Error("Select2 popup did not open.");
+    console.log("Done :", id);
 
 }
 
-//-------------------------------------------------------
-// Generic Select2 Dropdown
-//-------------------------------------------------------
-async function selectDropdown(inputAriaLabel, optionText) {
+// ---------------------------------------------------------
+// Clear Textbox
+// ---------------------------------------------------------
 
-    console.log("Selecting :", optionText);
+async function clearInput(id) {
 
-    //---------------------------------------------------
-    // Find dropdown input
-    //---------------------------------------------------
+    const element =
+        await waitForElement("#" + id);
 
-    const combo = document.querySelector(
-        `input[aria-label="${inputAriaLabel}"]`
-    );
+    element.focus();
 
-    if (!combo) {
+    element.value = "";
 
-        console.error(inputAriaLabel + " not found");
+    triggerEvents(element);
 
-        return;
-    }
-
-    combo.click();
-
-    //---------------------------------------------------
-    // Wait popup
-    //---------------------------------------------------
-
-    const popup = await waitForSelect2();
-
-    //---------------------------------------------------
-    // Search box
-    //---------------------------------------------------
-
-    const search =
-        popup.querySelector(".select2-input");
-
-    if (search) {
-
-        search.focus();
-
-        search.value = optionText;
-
-        triggerEvents(search);
-
-        await sleep(800);
-
-    }
-
-    //---------------------------------------------------
-    // Find option
-    //---------------------------------------------------
-
-    const options =
-        popup.querySelectorAll(".select2-result-label");
-
-    for (const option of options) {
-
-        if (
-            option.innerText
-                .trim()
-                .toLowerCase()
-                .includes(optionText.toLowerCase())
-        ) {
-
-            option.click();
-
-            console.log(optionText + " Selected");
-
-            await sleep(1200);
-
-            return;
-
-        }
-
-    }
-
-    console.error(optionText + " Not Found");
+    await sleep(300);
 
 }
 
-//-------------------------------------------------------
-// Wait Until Field Gets Value
-//-------------------------------------------------------
-async function waitUntilFilled(id, timeout = 10000) {
+// ---------------------------------------------------------
+// Wait Until Input Gets Value
+// ---------------------------------------------------------
+
+async function waitUntilFilled(id, timeout = 15000) {
 
     const start = Date.now();
 
@@ -222,198 +182,757 @@ async function waitUntilFilled(id, timeout = 10000) {
 
             console.log(id + " populated");
 
+            return true;
+
+        }
+
+        await sleep(400);
+
+    }
+
+    throw new Error(id + " never populated.");
+
+}
+
+// ---------------------------------------------------------
+// Wait Until Input Equals Value
+// ---------------------------------------------------------
+
+async function waitUntilValue(id, expectedValue, timeout = 15000) {
+
+    const start = Date.now();
+
+    while (Date.now() - start < timeout) {
+
+        const element =
+            document.getElementById(id);
+
+        if (
+            element &&
+            element.value.trim() === expectedValue
+        ) {
+
             return;
 
         }
 
-        await sleep(500);
+        await sleep(250);
 
     }
 
-    console.warn(id + " did not populate.");
+    throw new Error(id + " did not become " + expectedValue);
 
 }
 
-//-------------------------------------------------------
-// Check Checkbox
-//-------------------------------------------------------
-async function checkCheckbox(id) {
+// ---------------------------------------------------------
+// Click
+// ---------------------------------------------------------
 
-    const checkbox =
-        await waitForElement("#" + id);
+async function click(selector) {
 
-    if (!checkbox.checked) {
+    const element =
+        await waitForElement(selector);
 
-        checkbox.click();
+    element.scrollIntoView({
+
+        behavior: "smooth",
+
+        block: "center"
+
+    });
+
+    await sleep(300);
+
+    element.click();
+
+    await sleep(500);
+
+}
+
+// ---------------------------------------------------------
+// Logging
+// ---------------------------------------------------------
+
+function logStep(step) {
+
+    console.log("");
+
+    console.log("--------------------------------");
+
+    console.log(step);
+
+    console.log("--------------------------------");
+
+}
+
+function finished(step) {
+
+    console.log("✓ " + step);
+
+}
+/////////////////////////////////////
+
+// =========================================================
+// PART B
+// SELECT2 FRAMEWORK
+// =========================================================
+
+//---------------------------------------------------------
+// Find Select2 Dropdown By Label
+//---------------------------------------------------------
+
+async function findSelect2(labelText) {
+
+    const labels = document.querySelectorAll("label");
+
+    for (const label of labels) {
+
+        if (
+            label.innerText
+                .trim()
+                .toLowerCase() ===
+            labelText
+                .trim()
+                .toLowerCase()
+        ) {
+
+            //------------------------------------------------
+            // Find Select2 Container
+            //------------------------------------------------
+
+            let parent = label.parentElement;
+
+            while (parent) {
+
+                const combo =
+                    parent.querySelector(
+                        "input.select2-focusser"
+                    );
+
+                if (combo)
+                    return combo;
+
+                parent = parent.parentElement;
+
+            }
+
+        }
+
+    }
+
+    //----------------------------------------------------
+    // Fallback using aria-label
+    //----------------------------------------------------
+
+    const inputs =
+        document.querySelectorAll(
+            "input.select2-focusser"
+        );
+
+    for (const input of inputs) {
+
+        const aria =
+            input.getAttribute("aria-label") || "";
+
+        if (
+            aria
+                .toLowerCase()
+                .includes(
+                    labelText.toLowerCase()
+                )
+        ) {
+
+            return input;
+
+        }
+
+    }
+
+    throw new Error(
+        "Dropdown not found : " + labelText
+    );
+
+}
+
+//---------------------------------------------------------
+// Wait Until Select2 Opens
+//---------------------------------------------------------
+
+async function waitForDropdown(timeout = 10000) {
+
+    const start = Date.now();
+
+    while (Date.now() - start < timeout) {
+
+        const popup =
+            document.querySelector(
+                ".select2-drop-active"
+            );
+
+        if (popup)
+            return popup;
+
+        await sleep(200);
+
+    }
+
+    throw new Error(
+        "Dropdown never opened."
+    );
+
+}
+
+//---------------------------------------------------------
+// Wait Until Dropdown Closes
+//---------------------------------------------------------
+
+async function waitUntilDropdownClosed() {
+
+    while (true) {
+
+        const popup =
+            document.querySelector(
+                ".select2-drop-active"
+            );
+
+        if (!popup)
+            return;
+
+        await sleep(200);
 
     }
 
 }
 
-///////////////////////////////////////
+//---------------------------------------------------------
+// Search Select2
+//---------------------------------------------------------
 
-//======================================================
-// MAIN AUTOMATION
-//======================================================
+async function searchDropdown(text) {
 
-chrome.runtime.onMessage.addListener(async (request, sender, sendResponse) => {
+    const popup =
+        await waitForDropdown();
 
-    if (request.action !== "fillForm")
-        return;
-
-    try {
-
-        console.log("Starting SR Automation...");
-
-        //--------------------------------------------------
-        // SAP Close Related
-        //--------------------------------------------------
-
-        await selectDropdown(
-            "SAP Close Related",
-            "No"
+    const search =
+        popup.querySelector(
+            "input.select2-input"
         );
 
-        //--------------------------------------------------
-        // Type Of Project
-        //--------------------------------------------------
-
-        await selectDropdown(
-            "Type of Project",
-            "Operations"
+    if (!search)
+        throw new Error(
+            "Search box not found."
         );
 
-        //--------------------------------------------------
-        // Environment
-        //--------------------------------------------------
+    search.focus();
 
-        await selectDropdown(
-            "Environment",
-            "Production"
+    search.value = "";
+
+    triggerEvents(search);
+
+    search.value = text;
+
+    triggerEvents(search);
+
+    await sleep(800);
+
+}
+
+//---------------------------------------------------------
+// Click Matching Option
+//---------------------------------------------------------
+
+async function clickDropdownValue(value) {
+
+    const popup =
+        await waitForDropdown();
+
+    const options =
+        popup.querySelectorAll(
+            ".select2-result-label"
         );
 
-        //--------------------------------------------------
-        // Request Start Date
-        //--------------------------------------------------
+    for (const option of options) {
 
-        await setInput(
-            "sp_formfield_var_request_start_date",
-            request.startDate
-        );
+        if (
+            option.innerText
+                .trim()
+                .toLowerCase() ===
+            value
+                .trim()
+                .toLowerCase()
+        ) {
 
-        await sleep(1500);
+            option.scrollIntoView({
+                block: "center"
+            });
 
-        //--------------------------------------------------
-        // Request End Date
-        //--------------------------------------------------
+            await sleep(300);
 
-        await setInput(
-            "sp_formfield_var_request_end_date",
-            request.endDate
-        );
+            option.click();
 
-        await sleep(1000);
+            await waitUntilDropdownClosed();
 
-        //--------------------------------------------------
-        // WBS
-        //--------------------------------------------------
+            await sleep(1000);
 
-        await setInput(
-            "sp_formfield_acn_charge_code",
-            "CUCJ5001"
-        );
+            return;
 
-        await sleep(800);
-
-        //--------------------------------------------------
-        // Request Category
-        //--------------------------------------------------
-
-        await selectDropdown(
-            "Request Category",
-            "BI&A-Tech for CF"
-        );
-
-        //--------------------------------------------------
-        // Request Type
-        //--------------------------------------------------
-
-        await selectDropdown(
-            "Request Type",
-            "Data Refresh"
-        );
-
-        //--------------------------------------------------
-        // Request Activity Type
-        //--------------------------------------------------
-
-        await selectDropdown(
-            "Request Activity Type",
-            "BAU Data Refresh"
-        );
-
-        //--------------------------------------------------
-        // Application
-        //--------------------------------------------------
-
-        await selectDropdown(
-            "Application",
-            "BI&A - Tech for CF"
-        );
-
-        //--------------------------------------------------
-        // Wait until AIR ID auto-populates
-        //--------------------------------------------------
-
-        await waitUntilFilled("sp_formfield_var_air_id");
-
-        await sleep(1000);
-
-        //--------------------------------------------------
-        // Short Description
-        //--------------------------------------------------
-
-        await setInput(
-            "sp_formfield_var_short_desc",
-            request.shortDescription
-        );
-
-        //--------------------------------------------------
-        // Long Description
-        //--------------------------------------------------
-
-        await setInput(
-            "sp_formfield_var_long_desc",
-            request.longDescription
-        );
-
-        //--------------------------------------------------
-        // Finished
-        //--------------------------------------------------
-
-        console.log("SR Automation Completed.");
-
-        alert("SR Form Filled Successfully.");
-
-        sendResponse({
-            status: "success"
-        });
-
-    }
-    catch (error) {
-
-        console.error(error);
-
-        alert(error.message);
-
-        sendResponse({
-            status: "failed",
-            error: error.message
-        });
+        }
 
     }
 
-    return true;
+    throw new Error(
+        value + " not found."
+    );
 
-});
+}
 
+//---------------------------------------------------------
+// Generic Select2 Function
+//---------------------------------------------------------
+
+async function selectDropdown(
+    label,
+    value
+) {
+
+    logStep(
+        "Selecting " + label
+    );
+
+    const combo =
+        await findSelect2(label);
+
+    combo.scrollIntoView({
+        behavior: "smooth",
+        block: "center"
+    });
+
+    await sleep(300);
+
+    combo.focus();
+
+    combo.click();
+
+    await sleep(500);
+
+    await searchDropdown(value);
+
+    await clickDropdownValue(value);
+
+    finished(
+        label + " Selected"
+    );
+
+}
+
+//---------------------------------------------------------
+// Application
+//---------------------------------------------------------
+
+async function selectApplication() {
+
+    await selectDropdown(
+
+        "Application",
+
+        "BI&A - Tech for CF"
+
+    );
+
+}
+
+//---------------------------------------------------------
+// SAP Close Related
+//---------------------------------------------------------
+
+async function selectSAPCloseRelated() {
+
+    await selectDropdown(
+
+        "SAP Close Related",
+
+        "No"
+
+    );
+
+}
+
+//---------------------------------------------------------
+// Environment
+//---------------------------------------------------------
+
+async function selectEnvironment() {
+
+    await selectDropdown(
+
+        "Environment",
+
+        "Production"
+
+    );
+
+}
+
+//---------------------------------------------------------
+// Type Of Project
+//---------------------------------------------------------
+
+async function selectProjectType() {
+
+    await selectDropdown(
+
+        "Type of Project",
+
+        "Operations"
+
+    );
+
+}
+
+//---------------------------------------------------------
+// Request Category
+//---------------------------------------------------------
+
+async function selectRequestCategory() {
+
+    await selectDropdown(
+
+        "Request Category",
+
+        "BI&A-Tech for CF"
+
+    );
+
+}
+
+//---------------------------------------------------------
+// Request Type
+//---------------------------------------------------------
+
+async function selectRequestType() {
+
+    await selectDropdown(
+
+        "Request Type",
+
+        "Data Refresh"
+
+    );
+
+}
+
+//---------------------------------------------------------
+// Activity Type
+//---------------------------------------------------------
+
+async function selectActivityType() {
+
+    await selectDropdown(
+
+        "Request Activity Type",
+
+        "BAU Data Refresh"
+
+    );
+
+}
+
+/////////////////////////////////////
+
+// =========================================================
+// PART C
+// MAIN WORKFLOW
+// =========================================================
+
+
+//---------------------------------------------------------
+// Fill WBS
+//---------------------------------------------------------
+
+async function fillWBS(){
+
+    logStep("Filling WBS");
+
+    await setInput(
+
+        "sp_formfield_acn_charge_code",
+
+        "CUCJ5001"
+
+    );
+
+    finished("WBS Filled");
+
+}
+
+
+//---------------------------------------------------------
+// Fill Descriptions
+//---------------------------------------------------------
+
+async function fillDescriptions(request){
+
+    logStep("Descriptions");
+
+    await setInput(
+
+        "sp_formfield_var_short_desc",
+
+        request.shortDescription
+
+    );
+
+    await sleep(500);
+
+    await setInput(
+
+        "sp_formfield_var_long_desc",
+
+        request.longDescription
+
+    );
+
+    finished("Descriptions Filled");
+
+}
+
+
+//---------------------------------------------------------
+// Fill Dates
+//---------------------------------------------------------
+
+async function fillDates(request){
+
+    logStep("Start Date");
+
+    await setInput(
+
+        "sp_formfield_var_request_start_date",
+
+        request.startDate
+
+    );
+
+    //-----------------------------------------------------
+    // ServiceNow validates Start Date
+    //-----------------------------------------------------
+
+    await sleep(2500);
+
+    logStep("End Date");
+
+    await setInput(
+
+        "sp_formfield_var_request_end_date",
+
+        request.endDate
+
+    );
+
+    await sleep(1000);
+
+    finished("Dates Filled");
+
+}
+
+
+//---------------------------------------------------------
+// Wait AIR ID
+//---------------------------------------------------------
+
+async function waitForApplication(){
+
+    logStep("Waiting AIR ID");
+
+    try{
+
+        await waitUntilFilled(
+
+            "sp_formfield_var_air_id"
+
+        );
+
+    }
+
+    catch{
+
+        console.log("AIR ID field not detected.");
+
+    }
+
+    await sleep(1000);
+
+    finished("Application Loaded");
+
+}
+
+
+//---------------------------------------------------------
+// Fill Application Section
+//---------------------------------------------------------
+
+async function fillApplication(){
+
+    logStep("Application");
+
+    await selectApplication();
+
+    await waitForApplication();
+
+}
+
+
+//---------------------------------------------------------
+// Fill Request Section
+//---------------------------------------------------------
+
+async function fillRequestSection(){
+
+    logStep("Request Section");
+
+    await selectSAPCloseRelated();
+
+    await selectProjectType();
+
+    await selectEnvironment();
+
+    await selectRequestCategory();
+
+    await selectRequestType();
+
+    await selectActivityType();
+
+    finished("Request Section Filled");
+
+}
+
+
+
+//---------------------------------------------------------
+// Whole Form
+//---------------------------------------------------------
+
+async function fillEntireForm(request){
+
+    console.clear();
+
+    console.log("");
+
+    console.log("===================================");
+
+    console.log("SR AUTO CREATOR STARTED");
+
+    console.log("===================================");
+
+    //-----------------------------------------------------
+
+    await fillApplication();
+
+    //-----------------------------------------------------
+
+    await fillDescriptions(request);
+
+    //-----------------------------------------------------
+
+    await fillRequestSection();
+
+    //-----------------------------------------------------
+
+    await fillDates(request);
+
+    //-----------------------------------------------------
+
+    await fillWBS();
+
+    //-----------------------------------------------------
+
+    console.log("");
+
+    console.log("===================================");
+
+    console.log("SR FORM FILLED");
+
+    console.log("===================================");
+
+}
+
+////////////////////////////////////////////////////
+
+// =========================================================
+// PART D
+// MESSAGE LISTENER
+// =========================================================
+
+chrome.runtime.onMessage.addListener(
+
+    async function(request, sender, sendResponse) {
+
+        //----------------------------------------------------
+        // Only process Fill Form action
+        //----------------------------------------------------
+
+        if (request.action !== "fillForm") {
+            return;
+        }
+
+        try {
+
+            console.clear();
+
+            console.log("");
+            console.log("======================================");
+            console.log("SR AUTO CREATOR");
+            console.log("Automation Started");
+            console.log("======================================");
+
+            //------------------------------------------------
+            // Fill Entire Form
+            //------------------------------------------------
+
+            await fillEntireForm(request);
+
+            //------------------------------------------------
+            // Success
+            //------------------------------------------------
+
+            console.log("");
+            console.log("======================================");
+            console.log("Automation Completed Successfully");
+            console.log("======================================");
+
+            alert("✅ SR Form Filled Successfully.");
+
+            sendResponse({
+
+                status: "success",
+
+                message: "SR Form Filled"
+
+            });
+
+        }
+
+        catch (error) {
+
+            console.error(error);
+
+            alert(
+                "Automation Failed\n\n" +
+                error.message
+            );
+
+            sendResponse({
+
+                status: "failed",
+
+                error: error.message
+
+            });
+
+        }
+
+        return true;
+
+    }
+
+);
