@@ -225,6 +225,38 @@ async function waitUntilValue(id, expectedValue, timeout = 15000) {
 }
 
 // ---------------------------------------------------------
+// Fire A Real Mouse Event
+// ---------------------------------------------------------
+// select2 v3 opens its dropdown on "mousedown" and confirms
+// a result selection on "mouseup" — plain element.click()
+// only ever fires a "click" event and skips both of those,
+// so select2 never sees the interaction it's listening for.
+// ---------------------------------------------------------
+
+function fireMouseEvent(element, type) {
+
+    element.dispatchEvent(
+        new MouseEvent(type, {
+            bubbles: true,
+            cancelable: true,
+            view: window,
+            button: 0
+        })
+    );
+
+}
+
+function realClick(element) {
+
+    fireMouseEvent(element, "mousedown");
+
+    fireMouseEvent(element, "mouseup");
+
+    fireMouseEvent(element, "click");
+
+}
+
+// ---------------------------------------------------------
 // Click
 // ---------------------------------------------------------
 
@@ -468,7 +500,7 @@ async function clickDropdownValue(value) {
 
             await sleep(300);
 
-            option.click();
+            realClick(option);
 
             await waitUntilDropdownClosed();
 
@@ -523,7 +555,7 @@ async function selectDropdown(label, value) {
 
     await sleep(300);
 
-    choice.click();
+    realClick(choice);
 
     await waitForDropdown();
 
@@ -822,6 +854,28 @@ async function fillRequestSection(){
 // Whole Form
 //---------------------------------------------------------
 
+async function runStep(stepName, stepFn){
+
+    try {
+
+        await stepFn();
+
+    }
+
+    catch (error) {
+
+        // Re-throw with the step name attached, so the popup
+        // alert and console tell you exactly which section of
+        // the form failed instead of just "Element not found".
+
+        error.message = "[" + stepName + "] " + error.message;
+
+        throw error;
+
+    }
+
+}
+
 async function fillEntireForm(request){
 
     console.clear();
@@ -836,23 +890,23 @@ async function fillEntireForm(request){
 
     //-----------------------------------------------------
 
-    await fillApplication();
+    await runStep("Application", () => fillApplication());
 
     //-----------------------------------------------------
 
-    await fillDescriptions(request);
+    await runStep("Descriptions", () => fillDescriptions(request));
 
     //-----------------------------------------------------
 
-    await fillRequestSection();
+    await runStep("Request Section", () => fillRequestSection());
 
     //-----------------------------------------------------
 
-    await fillDates(request);
+    await runStep("Dates", () => fillDates(request));
 
     //-----------------------------------------------------
 
-    await fillWBS();
+    await runStep("WBS", () => fillWBS());
 
     //-----------------------------------------------------
 
@@ -875,7 +929,7 @@ async function fillEntireForm(request){
 
 chrome.runtime.onMessage.addListener(
 
-    async function(request, sender, sendResponse) {
+    function (request, sender, sendResponse) {
 
         //----------------------------------------------------
         // Only process Fill Form action
@@ -885,61 +939,74 @@ chrome.runtime.onMessage.addListener(
             return;
         }
 
-        try {
+        //----------------------------------------------------
+        // Run the async automation in an IIFE so the listener
+        // itself stays synchronous. This lets "return true"
+        // below actually keep the message channel open — an
+        // "async" listener returns a Promise instead of the
+        // literal boolean true, which Chrome ignores, closing
+        // the channel before sendResponse can be delivered.
+        //----------------------------------------------------
 
-            console.clear();
+        (async () => {
 
-            console.log("");
-            console.log("======================================");
-            console.log("SR AUTO CREATOR");
-            console.log("Automation Started");
-            console.log("======================================");
+            try {
 
-            //------------------------------------------------
-            // Fill Entire Form
-            //------------------------------------------------
+                console.clear();
 
-            await fillEntireForm(request);
+                console.log("");
+                console.log("======================================");
+                console.log("SR AUTO CREATOR");
+                console.log("Automation Started");
+                console.log("======================================");
 
-            //------------------------------------------------
-            // Success
-            //------------------------------------------------
+                //--------------------------------------------
+                // Fill Entire Form
+                //--------------------------------------------
 
-            console.log("");
-            console.log("======================================");
-            console.log("Automation Completed Successfully");
-            console.log("======================================");
+                await fillEntireForm(request);
 
-            alert("✅ SR Form Filled Successfully.");
+                //--------------------------------------------
+                // Success
+                //--------------------------------------------
 
-            sendResponse({
+                console.log("");
+                console.log("======================================");
+                console.log("Automation Completed Successfully");
+                console.log("======================================");
 
-                status: "success",
+                alert("✅ SR Form Filled Successfully.");
 
-                message: "SR Form Filled"
+                sendResponse({
 
-            });
+                    status: "success",
 
-        }
+                    message: "SR Form Filled"
 
-        catch (error) {
+                });
 
-            console.error(error);
+            }
 
-            alert(
-                "Automation Failed\n\n" +
-                error.message
-            );
+            catch (error) {
 
-            sendResponse({
+                console.error(error);
 
-                status: "failed",
+                alert(
+                    "Automation Failed\n\n" +
+                    error.message
+                );
 
-                error: error.message
+                sendResponse({
 
-            });
+                    status: "failed",
 
-        }
+                    error: error.message
+
+                });
+
+            }
+
+        })();
 
         return true;
 
