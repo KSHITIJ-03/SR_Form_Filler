@@ -1,26 +1,29 @@
 // =========================================================
-// SR AUTO CREATOR
-// CONTENT.JS
-// PART A
+// SR AUTO CREATOR — CONTENT SCRIPT
+// =========================================================
+// Every select2 dropdown is handled the same way a person
+// does it manually: open it, type the value, press Enter.
+// We never click a result row in the list — Enter confirms
+// whatever select2 has highlighted after filtering.
 // =========================================================
 
-console.clear();
-console.log("======================================");
-console.log("SR AUTO CREATOR LOADED");
-console.log("======================================");
-
-// ---------------------------------------------------------
-// Sleep
-// ---------------------------------------------------------
-
 function sleep(ms) {
-
     return new Promise(resolve => setTimeout(resolve, ms));
+}
 
+function logStep(step) {
+    console.log("");
+    console.log("-------------------------------------");
+    console.log(step);
+    console.log("-------------------------------------");
+}
+
+function finished(step) {
+    console.log("✓ " + step);
 }
 
 // ---------------------------------------------------------
-// Wait Until Element Exists
+// Wait For An Element To Exist
 // ---------------------------------------------------------
 
 async function waitForElement(selector, timeout = 15000) {
@@ -31,94 +34,19 @@ async function waitForElement(selector, timeout = 15000) {
 
         const element = document.querySelector(selector);
 
-        if (element)
-            return element;
+        if (element) return element;
 
-        await sleep(200);
-
+        await sleep(300);
     }
 
-    throw new Error("Element not found : " + selector);
-
-}
-
-// ---------------------------------------------------------
-// Wait Until Element Is Enabled
-// ---------------------------------------------------------
-
-async function waitUntilEnabled(selector, timeout = 15000) {
-
-    const start = Date.now();
-
-    while (Date.now() - start < timeout) {
-
-        const element = document.querySelector(selector);
-
-        if (
-            element &&
-            !element.disabled
-        ) {
-
-            return element;
-
-        }
-
-        await sleep(250);
-
-    }
-
-    throw new Error(selector + " never became enabled.");
-
-}
-
-// ---------------------------------------------------------
-// Trigger Angular Events
-// ---------------------------------------------------------
-
-function triggerEvents(element) {
-
-    element.dispatchEvent(
-        new Event("input", {
-            bubbles: true
-        })
-    );
-
-    element.dispatchEvent(
-        new Event("change", {
-            bubbles: true
-        })
-    );
-
-    element.dispatchEvent(
-        new KeyboardEvent("keydown", {
-            bubbles: true
-        })
-    );
-
-    element.dispatchEvent(
-        new KeyboardEvent("keyup", {
-            bubbles: true
-        })
-    );
-
-    element.dispatchEvent(
-        new KeyboardEvent("keypress", {
-            bubbles: true
-        })
-    );
-
+    throw new Error('Element not found: "' + selector + '"');
 }
 
 // ---------------------------------------------------------
 // Native Value Setter
 // ---------------------------------------------------------
-// Some frameworks (React, and occasionally Angular material
-// wrappers) override the native "value" property with their
-// own getter/setter, so plain `element.value = x` can be
-// silently ignored or immediately overwritten. Calling the
-// setter straight off the native prototype guarantees the
-// underlying DOM value actually changes, regardless of what
-// the framework has patched on top of it.
+// Bypasses any framework-overridden "value" property so the
+// underlying DOM value actually changes.
 // ---------------------------------------------------------
 
 function nativeSetValue(element, value) {
@@ -129,161 +57,39 @@ function nativeSetValue(element, value) {
             : window.HTMLInputElement.prototype;
 
     const setter =
-        Object.getOwnPropertyDescriptor(
-            prototype, "value"
-        )?.set;
+        Object.getOwnPropertyDescriptor(prototype, "value")?.set;
 
     if (setter) {
         setter.call(element, value);
     } else {
         element.value = value;
     }
+}
 
+function fireEvents(element) {
+
+    element.dispatchEvent(new Event("input", { bubbles: true }));
+    element.dispatchEvent(new Event("change", { bubbles: true }));
+    element.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true }));
+    element.dispatchEvent(new KeyboardEvent("keyup", { bubbles: true }));
+    element.dispatchEvent(new FocusEvent("blur", { bubbles: true }));
+}
+
+// select2's search box must NOT receive a synthetic blur while
+// the dropdown is open — select2 treats blur as "user left the
+// field" and can silently clear/close its results, even though
+// the popup element visually lingers. Text/date fields need the
+// blur (for Angular validation); the search box must not.
+
+function fireSearchEvents(element) {
+
+    element.dispatchEvent(new Event("input", { bubbles: true }));
+    element.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true }));
+    element.dispatchEvent(new KeyboardEvent("keyup", { bubbles: true }));
 }
 
 // ---------------------------------------------------------
-// Set Textbox
-// ---------------------------------------------------------
-
-async function setInput(id, value) {
-
-    console.log("Setting :", id);
-
-    const element =
-        await waitForElement("#" + id);
-
-    element.scrollIntoView({
-
-        behavior: "smooth",
-
-        block: "center"
-
-    });
-
-    await sleep(300);
-
-    element.focus();
-
-    nativeSetValue(element, value);
-
-    triggerEvents(element);
-
-    element.dispatchEvent(
-        new FocusEvent("blur", {
-            bubbles: true
-        })
-    );
-
-    await sleep(500);
-
-    // Confirm the value actually stuck. If a validator reset
-    // it, or the field wasn't ready/enabled yet, fail loudly
-    // here with the field id instead of silently moving on
-    // with an empty form field.
-
-    if (element.value.trim() !== String(value).trim()) {
-
-        throw new Error(
-            'Field "' + id +
-            '" shows "' + element.value +
-            '" instead of "' + value + '" after setting.'
-        );
-
-    }
-
-    console.log("Done :", id);
-
-}
-
-// ---------------------------------------------------------
-// Clear Textbox
-// ---------------------------------------------------------
-
-async function clearInput(id) {
-
-    const element =
-        await waitForElement("#" + id);
-
-    element.focus();
-
-    element.value = "";
-
-    triggerEvents(element);
-
-    await sleep(300);
-
-}
-
-// ---------------------------------------------------------
-// Wait Until Input Gets Value
-// ---------------------------------------------------------
-
-async function waitUntilFilled(id, timeout = 15000) {
-
-    const start = Date.now();
-
-    while (Date.now() - start < timeout) {
-
-        const element =
-            document.getElementById(id);
-
-        if (
-            element &&
-            element.value &&
-            element.value.trim() !== ""
-        ) {
-
-            console.log(id + " populated");
-
-            return true;
-
-        }
-
-        await sleep(400);
-
-    }
-
-    throw new Error(id + " never populated.");
-
-}
-
-// ---------------------------------------------------------
-// Wait Until Input Equals Value
-// ---------------------------------------------------------
-
-async function waitUntilValue(id, expectedValue, timeout = 15000) {
-
-    const start = Date.now();
-
-    while (Date.now() - start < timeout) {
-
-        const element =
-            document.getElementById(id);
-
-        if (
-            element &&
-            element.value.trim() === expectedValue
-        ) {
-
-            return;
-
-        }
-
-        await sleep(250);
-
-    }
-
-    throw new Error(id + " did not become " + expectedValue);
-
-}
-
-// ---------------------------------------------------------
-// Fire A Real Mouse Event
-// ---------------------------------------------------------
-// select2 v3 opens its dropdown on "mousedown" and confirms
-// a result selection on "mouseup" — plain element.click()
-// only ever fires a "click" event and skips both of those,
-// so select2 never sees the interaction it's listening for.
+// Real Mouse Click (select2 opens on mousedown, not click)
 // ---------------------------------------------------------
 
 function fireMouseEvent(element, type) {
@@ -296,790 +102,550 @@ function fireMouseEvent(element, type) {
             button: 0
         })
     );
-
 }
 
 function realClick(element) {
-
     fireMouseEvent(element, "mousedown");
-
     fireMouseEvent(element, "mouseup");
-
     fireMouseEvent(element, "click");
-
 }
 
 // ---------------------------------------------------------
-// Click
+// Fill A Plain Text / Date Field
 // ---------------------------------------------------------
 
-async function click(selector) {
+async function setInput(id, value) {
 
-    const element =
-        await waitForElement(selector);
+    console.log("Setting :", id, "=", value);
 
-    element.scrollIntoView({
+    const element = await waitForElement("#" + id);
 
-        behavior: "smooth",
-
-        block: "center"
-
-    });
+    element.scrollIntoView({ behavior: "smooth", block: "center" });
 
     await sleep(300);
 
-    element.click();
+    element.focus();
+
+    nativeSetValue(element, value);
+
+    fireEvents(element);
 
     await sleep(500);
 
-}
+    if (element.value.trim() !== String(value).trim()) {
 
-// ---------------------------------------------------------
-// Logging
-// ---------------------------------------------------------
-
-function logStep(step) {
-
-    console.log("");
-
-    console.log("--------------------------------");
-
-    console.log(step);
-
-    console.log("--------------------------------");
-
-}
-
-function finished(step) {
-
-    console.log("✓ " + step);
-
-}
-/////////////////////////////////////
-
-// =========================================================
-// PART B
-// SELECT2 FRAMEWORK
-// =========================================================
-
-//---------------------------------------------------------
-// Find Select2 Dropdown By Label
-//---------------------------------------------------------
-
-async function findSelect2(labelText) {
-
-    const labels = document.querySelectorAll("label");
-
-    for (const label of labels) {
-
-        if (
-            label.innerText
-                .trim()
-                .toLowerCase() ===
-            labelText
-                .trim()
-                .toLowerCase()
-        ) {
-
-            //------------------------------------------------
-            // Find Select2 Container
-            //------------------------------------------------
-
-            let parent = label.parentElement;
-
-            while (parent) {
-
-                const combo =
-                    parent.querySelector(
-                        "input.select2-focusser"
-                    );
-
-                if (combo)
-                    return combo;
-
-                parent = parent.parentElement;
-
-            }
-
-        }
-
-    }
-
-    //----------------------------------------------------
-    // Fallback using aria-label
-    //----------------------------------------------------
-
-    const inputs =
-        document.querySelectorAll(
-            "input.select2-focusser"
+        throw new Error(
+            'Field "' + id + '" shows "' + element.value +
+            '" instead of "' + value + '" after setting.'
         );
-
-    for (const input of inputs) {
-
-        const aria =
-            input.getAttribute("aria-label") || "";
-
-        if (
-            aria
-                .toLowerCase()
-                .includes(
-                    labelText.toLowerCase()
-                )
-        ) {
-
-            return input;
-
-        }
-
     }
 
-    throw new Error(
-        "Dropdown not found : " + labelText
-    );
-
+    console.log("Done :", id);
 }
 
-//---------------------------------------------------------
-// Wait Until Select2 Opens
-//---------------------------------------------------------
+// ---------------------------------------------------------
+// Wait Until A Field Auto-Populates (e.g. AIR ID)
+// ---------------------------------------------------------
 
-async function waitForDropdown(timeout = 10000) {
+async function waitUntilFilled(id, timeout = 15000) {
 
     const start = Date.now();
 
     while (Date.now() - start < timeout) {
 
-        const popup =
-            document.querySelector(
-                ".select2-drop-active"
-            );
+        const element = document.getElementById(id);
 
-        if (popup)
-            return popup;
+        if (element && element.value && element.value.trim() !== "") {
+            console.log(id + " populated:", element.value);
+            return true;
+        }
 
-        await sleep(200);
-
+        await sleep(400);
     }
 
-    throw new Error(
-        "Dropdown never opened."
-    );
-
+    throw new Error(id + " never auto-populated.");
 }
 
-//---------------------------------------------------------
-// Wait Until Dropdown Closes
-//---------------------------------------------------------
+// =========================================================
+// SELECT2 DROPDOWNS
+// =========================================================
 
-async function waitUntilDropdownClosed() {
+// ---------------------------------------------------------
+// Wait For The Popup To Open / Close
+// ---------------------------------------------------------
 
-    while (true) {
+async function waitForHighlight(popup, timeout = 4000) {
 
-        const popup =
-            document.querySelector(
-                ".select2-drop-active"
-            );
+    const start = Date.now();
 
-        if (!popup)
-            return;
+    while (Date.now() - start < timeout) {
 
-        await sleep(200);
+        const highlighted = popup.querySelector(".select2-highlighted");
 
+        if (highlighted) return highlighted;
+
+        await sleep(150);
     }
 
+    return null;
 }
 
-//---------------------------------------------------------
-// Search Select2
-//---------------------------------------------------------
+async function waitForDropdownOpen(timeout = 10000) {
 
-async function searchDropdown(text) {
+    const start = Date.now();
 
-    const popup =
-        await waitForDropdown();
+    while (Date.now() - start < timeout) {
 
-    const search =
-        popup.querySelector(
-            "input.select2-input"
-        );
+        const popup = document.querySelector(".select2-drop-active");
 
-    if (!search)
-        throw new Error(
-            "Search box not found."
-        );
+        if (popup) return popup;
 
-    search.focus();
+        await sleep(200);
+    }
 
-    search.value = "";
-
-    triggerEvents(search);
-
-    search.value = text;
-
-    triggerEvents(search);
-
-    await sleep(800);
-
+    throw new Error("Dropdown never opened.");
 }
 
-//---------------------------------------------------------
-// Confirm Highlighted Result With Enter
-//---------------------------------------------------------
-// Instead of locating and clicking the matching <li> in the
-// results list (fragile: text nodes, highlighting spans,
-// icons can all throw off exact text matching), we type the
-// value into the search box (already done by searchDropdown)
-// and press Enter — exactly what a person does manually.
-// select2 auto-highlights the single filtered match and
-// Enter confirms it, same as mouse click would.
-//---------------------------------------------------------
+async function waitForDropdownClosed(timeout = 10000) {
 
-async function selectHighlightedResult() {
+    const start = Date.now();
 
-    const popup =
-        document.querySelector(
-            ".select2-drop-active"
-        );
+    while (Date.now() - start < timeout) {
 
-    const search =
-        popup?.querySelector(
-            "input.select2-input"
-        );
+        if (!document.querySelector(".select2-drop-active")) return;
 
-    if (!search)
-        throw new Error(
-            "Search box not found for Enter selection."
-        );
+        await sleep(200);
+    }
 
-    search.dispatchEvent(
-        new KeyboardEvent("keydown", {
-            key: "Enter",
-            code: "Enter",
-            keyCode: 13,
-            which: 13,
-            bubbles: true,
-            cancelable: true
-        })
+    throw new Error("Dropdown never closed.");
+}
+
+// ---------------------------------------------------------
+// Find A Field's Control — Native <select> Or Select2
+// ---------------------------------------------------------
+// Not every dropdown on this form is select2. Plain, short
+// option lists are often rendered as native <select>
+// elements. Blindly climbing the DOM looking for "any nearby
+// select2 widget" can accidentally grab an unrelated field's
+// select2 control when the actual field has none — so we use
+// the label's `for` attribute first (the reliable, direct
+// link) and only fall back to a *bounded* ancestor search.
+// ---------------------------------------------------------
+
+function findVisibleLabel(labelText) {
+
+    const labels = document.querySelectorAll("label");
+
+    for (const label of labels) {
+
+        if (label.classList.contains("select2-offscreen")) continue;
+
+        if (
+            label.innerText.trim().toLowerCase() ===
+            labelText.trim().toLowerCase()
+        ) {
+            return label;
+        }
+    }
+
+    throw new Error('Label not found: "' + labelText + '"');
+}
+
+function findFieldControl(labelText) {
+
+    const label = findVisibleLabel(labelText);
+
+    // 1. Trust the label's `for` attribute if present — the
+    //    most direct, unambiguous link to the real control.
+
+    const forId = label.getAttribute("for");
+
+    if (forId) {
+
+        const target = document.getElementById(forId);
+
+        if (target) {
+
+            if (target.tagName === "SELECT") {
+
+                // select2 can enhance a <select> directly, hiding
+                // the original (class "select2-offscreen") and
+                // building the visible UI as a sibling container
+                // with a deterministic id: "s2id_" + original id.
+                // Using that exact id avoids matching an unrelated
+                // select2 container elsewhere in a broad subtree.
+
+                let enhancedContainer =
+                    document.getElementById("s2id_" + target.id);
+
+                if (
+                    !enhancedContainer &&
+                    target.nextElementSibling?.classList?.contains("select2-container")
+                ) {
+                    enhancedContainer = target.nextElementSibling;
+                }
+
+                if (enhancedContainer) {
+                    return { type: "select2", element: enhancedContainer };
+                }
+
+                return { type: "select", element: target };
+            }
+
+            const container = target.closest(".select2-container");
+
+            if (container) {
+                return { type: "select2", element: container };
+            }
+        }
+    }
+
+    // 2. Fallback: bounded ancestor search (max 4 levels up),
+    //    so we don't accidentally reach into an unrelated field.
+
+    let scope = label.parentElement;
+    let depth = 0;
+
+    while (scope && depth < 4) {
+
+        const select2 = scope.querySelector(".select2-container");
+
+        if (select2) return { type: "select2", element: select2 };
+
+        const nativeSelect = scope.querySelector("select");
+
+        if (nativeSelect) return { type: "select", element: nativeSelect };
+
+        scope = scope.parentElement;
+
+        depth++;
+    }
+
+    throw new Error('No control found near label "' + labelText + '".');
+}
+
+// ---------------------------------------------------------
+// Native <select> Handling
+// ---------------------------------------------------------
+
+async function selectNative(label, element, value) {
+
+    element.scrollIntoView({ behavior: "smooth", block: "center" });
+
+    await sleep(300);
+
+    const options = [...element.options];
+
+    const match = options.find(
+        opt => opt.text.trim().toLowerCase() === value.trim().toLowerCase()
     );
 
-    await waitUntilDropdownClosed();
+    if (!match) {
 
-    await sleep(500);
+        throw new Error(
+            'Option "' + value + '" not found in native dropdown "' +
+            label + '". Available: ' +
+            options.map(o => o.text.trim()).join(", ")
+        );
+    }
 
+    element.focus();
+
+    element.value = match.value;
+
+    fireEvents(element);
+
+    await sleep(400);
+
+    if (element.value !== match.value) {
+
+        throw new Error(
+            'Native dropdown "' + label + '" shows "' +
+            (element.options[element.selectedIndex]?.text || "(none)") +
+            '" instead of "' + value + '".'
+        );
+    }
+
+    finished(label + " = " + value);
 }
 
-//---------------------------------------------------------
-// Generic Select2 Function
-//---------------------------------------------------------
-
-//---------------------------------------------------------
-// Generic Select2 Function
-//---------------------------------------------------------
+// ---------------------------------------------------------
+// Select A Value: Open → Type → Enter → Verify
+// ---------------------------------------------------------
 
 async function selectDropdown(label, value) {
 
     logStep("Selecting : " + label);
 
-    const input =
-        await findSelect2(label);
+    const control = findFieldControl(label);
 
-    const container =
-        input.closest(".select2-container");
+    if (control.type === "select") {
+        await selectNative(label, control.element, value);
+        return;
+    }
 
-    if (!container)
-        throw new Error("Container not found.");
+    const container = control.element;
 
-    const choice =
-        container.querySelector(".select2-choice");
+    const choice = container.querySelector(".select2-choice");
 
-    if (!choice)
-        throw new Error("Select2 choice not found.");
+    if (!choice) throw new Error('Select2 choice box not found for "' + label + '".');
 
-    choice.scrollIntoView({
-
-        behavior: "smooth",
-
-        block: "center"
-
-    });
+    choice.scrollIntoView({ behavior: "smooth", block: "center" });
 
     await sleep(300);
 
+    // Open the dropdown
     realClick(choice);
 
-    await waitForDropdown();
+    const popup = await waitForDropdownOpen();
 
-    await searchDropdown(value);
+    await sleep(400);
 
-    await selectHighlightedResult();
+    // --- Attempt 1: direct match, no typing at all -----------
+    // Small static lists (Yes/No, etc.) already have every
+    // option sitting in the DOM the instant the popup opens.
+    // Touching the search box at all risks Angular re-rendering
+    // the list mid-interaction. Try a plain match first.
 
-    const chosenText =
-        container
-            .querySelector(".select2-chosen")
-            ?.innerText
-            .trim();
+    function findMatch() {
 
-    if (
-        !chosenText ||
-        chosenText.toLowerCase() !==
-            value.trim().toLowerCase()
-    ) {
+        const options = popup.querySelectorAll(".select2-result-label");
 
-        throw new Error(
-            'Expected "' + value +
-            '" but field shows "' +
-            (chosenText || "(empty)") + '".'
-        );
+        for (const option of options) {
 
+            if (
+                option.innerText.trim().toLowerCase() ===
+                value.trim().toLowerCase()
+            ) {
+                return option;
+            }
+        }
+
+        return null;
     }
 
-    finished(label + " Selected");
+    let matched = findMatch();
 
-}
+    if (matched) {
 
-//---------------------------------------------------------
-// Application
-//---------------------------------------------------------
+        matched.scrollIntoView({ block: "center" });
 
-async function selectApplication() {
+        await sleep(200);
 
-    await selectDropdown(
+        realClick(matched);
 
-        "Application",
+    } else {
 
-        "BI&A - Tech for CF"
+        // --- Attempt 2: type into the search box ------------
+        // Needed for large/remote lists (e.g. Application) where
+        // the match doesn't exist until you search for it.
 
-    );
+        const search = popup.querySelector("input.select2-input");
 
-}
+        if (!search) throw new Error('Search box not found in "' + label + '" dropdown.');
 
-//---------------------------------------------------------
-// SAP Close Related
-//---------------------------------------------------------
+        search.focus();
 
-async function selectSAPCloseRelated() {
+        nativeSetValue(search, value);
 
-    await selectDropdown(
+        fireSearchEvents(search);
 
-        "SAP Close Related",
+        const highlighted = await waitForHighlight(popup);
 
-        "No"
+        if (highlighted) {
 
-    );
+            search.dispatchEvent(
+                new KeyboardEvent("keydown", {
+                    key: "Enter",
+                    code: "Enter",
+                    keyCode: 13,
+                    which: 13,
+                    bubbles: true,
+                    cancelable: true
+                })
+            );
 
-}
+        } else {
 
-//---------------------------------------------------------
-// Environment
-//---------------------------------------------------------
+            matched = findMatch();
 
-async function selectEnvironment() {
+            if (!matched) {
 
-    await selectDropdown(
+                throw new Error(
+                    'No option highlighted or matched by text for "' +
+                    value + '".'
+                );
+            }
 
-        "Environment",
+            matched.scrollIntoView({ block: "center" });
 
-        "Production"
+            await sleep(200);
 
-    );
-
-}
-
-//---------------------------------------------------------
-// Type Of Project
-//---------------------------------------------------------
-
-async function selectProjectType() {
-
-    await selectDropdown(
-
-        "Type of Project",
-
-        "Operations"
-
-    );
-
-}
-
-//---------------------------------------------------------
-// Request Category
-//---------------------------------------------------------
-
-async function selectRequestCategory() {
-
-    await selectDropdown(
-
-        "Request Category",
-
-        "BI&A-Tech for CF"
-
-    );
-
-}
-
-//---------------------------------------------------------
-// Request Type
-//---------------------------------------------------------
-
-async function selectRequestType() {
-
-    await selectDropdown(
-
-        "Request Type",
-
-        "Data Refresh"
-
-    );
-
-}
-
-//---------------------------------------------------------
-// Activity Type
-//---------------------------------------------------------
-
-async function selectActivityType() {
-
-    await selectDropdown(
-
-        "Request Activity Type",
-
-        "BAU Data Refresh"
-
-    );
-
-}
-
-/////////////////////////////////////
-
-// =========================================================
-// PART C
-// MAIN WORKFLOW
-// =========================================================
-
-
-//---------------------------------------------------------
-// Fill WBS
-//---------------------------------------------------------
-
-async function fillWBS(){
-
-    logStep("Filling WBS");
-
-    await setInput(
-
-        "sp_formfield_acn_charge_code",
-
-        "CUCJ5001"
-
-    );
-
-    finished("WBS Filled");
-
-}
-
-
-//---------------------------------------------------------
-// Fill Descriptions
-//---------------------------------------------------------
-
-async function fillDescriptions(request){
-
-    logStep("Descriptions");
-
-    await setInput(
-
-        "sp_formfield_var_short_desc",
-
-        request.shortDescription
-
-    );
-
-    await sleep(500);
-
-    await setInput(
-
-        "sp_formfield_var_long_desc",
-
-        request.longDescription
-
-    );
-
-    finished("Descriptions Filled");
-
-}
-
-
-//---------------------------------------------------------
-// Fill Dates
-//---------------------------------------------------------
-
-async function fillDates(request){
-
-    logStep("Start Date");
-
-    await setInput(
-
-        "sp_formfield_var_request_start_date",
-
-        request.startDate
-
-    );
-
-    //-----------------------------------------------------
-    // ServiceNow validates Start Date
-    //-----------------------------------------------------
-
-    await sleep(2500);
-
-    logStep("End Date");
-
-    await setInput(
-
-        "sp_formfield_var_request_end_date",
-
-        request.endDate
-
-    );
-
-    await sleep(1000);
-
-    finished("Dates Filled");
-
-}
-
-
-//---------------------------------------------------------
-// Wait AIR ID
-//---------------------------------------------------------
-
-async function waitForApplication(){
-
-    logStep("Waiting AIR ID");
-
-    try{
-
-        await waitUntilFilled(
-
-            "sp_formfield_var_air_id"
-
-        );
-
+            realClick(matched);
+        }
     }
-
-    catch{
-
-        console.log("AIR ID field not detected.");
-
-    }
-
-    await sleep(1000);
-
-    finished("Application Loaded");
-
-}
-
-
-//---------------------------------------------------------
-// Fill Application Section
-//---------------------------------------------------------
-
-async function fillApplication(){
-
-    logStep("Application");
-
-    await selectApplication();
-
-    await waitForApplication();
-
-}
-
-
-//---------------------------------------------------------
-// Fill Request Section
-//---------------------------------------------------------
-
-async function fillRequestSection(){
-
-    logStep("Request Section");
-
-    await selectSAPCloseRelated();
-
-    await selectProjectType();
-
-    await selectEnvironment();
-
-    await selectRequestCategory();
-
-    await selectRequestType();
-
-    await selectActivityType();
-
-    finished("Request Section Filled");
-
-}
-
-
-
-//---------------------------------------------------------
-// Whole Form
-//---------------------------------------------------------
-
-async function runStep(stepName, stepFn){
 
     try {
 
-        await stepFn();
+        await waitForDropdownClosed();
 
-    }
+    } catch (error) {
 
-    catch (error) {
+        const stillOpen = document.querySelector(".select2-drop-active");
 
-        // Re-throw with the step name attached, so the popup
-        // alert and console tell you exactly which section of
-        // the form failed instead of just "Element not found".
+        const visibleOptions = stillOpen
+            ? [...stillOpen.querySelectorAll(".select2-result-label")]
+                  .map(o => o.innerText.trim())
+                  .join(" | ")
+            : "(popup gone, but flag not cleared)";
 
-        error.message = "[" + stepName + "] " + error.message;
+        error.message +=
+            ' Options visible at timeout: [' + visibleOptions + ']' +
+            ' Container id: ' + (container.id || "(no id)");
 
         throw error;
-
     }
 
+    await sleep(500);
+
+    // Verify the correct value actually landed
+    const chosenText =
+        container.querySelector(".select2-chosen")?.innerText.trim();
+
+    if (!chosenText || chosenText.toLowerCase() !== value.trim().toLowerCase()) {
+
+        throw new Error(
+            'Expected "' + value + '" but "' + label +
+            '" shows "' + (chosenText || "(empty)") + '".'
+        );
+    }
+
+    finished(label + " = " + value);
 }
 
-async function fillEntireForm(request){
+// =========================================================
+// FORM SEQUENCE
+// =========================================================
+
+async function runStep(stepName, stepFn) {
+
+    try {
+        await stepFn();
+    }
+    catch (error) {
+        error.message = "[" + stepName + "] " + error.message;
+        throw error;
+    }
+}
+
+async function fillEntireForm(request) {
 
     console.clear();
 
-    console.log("");
+    logStep("SR AUTO CREATOR STARTED");
 
-    console.log("===================================");
+    // 1. SAP Close Related
+    await runStep("SAP Close Related", () =>
+        selectDropdown("SAP Close Related", "No")
+    );
 
-    console.log("SR AUTO CREATOR STARTED");
+    // 2. Type of Project
+    await runStep("Type of Project", () =>
+        selectDropdown("Type of Project", "Operations")
+    );
 
-    console.log("===================================");
+    // 3. Environment
+    await runStep("Environment", () =>
+        selectDropdown("Environment", "Production")
+    );
 
-    //-----------------------------------------------------
+    // 4. Request Start Date
+    await runStep("Request Start Date", () =>
+        setInput("sp_formfield_var_request_start_date", request.startDate)
+    );
 
-    await runStep("Application", () => fillApplication());
+    // Wait until the site accepts the start date before touching end date
+    await sleep(2500);
 
-    //-----------------------------------------------------
+    // 5. Request End Date
+    await runStep("Request End Date", () =>
+        setInput("sp_formfield_var_request_end_date", request.endDate)
+    );
 
-    await runStep("Descriptions", () => fillDescriptions(request));
+    await sleep(1000);
 
-    //-----------------------------------------------------
+    // 6. WBS
+    await runStep("WBS", () =>
+        setInput("sp_formfield_acn_charge_code", "CUCJ5001")
+    );
 
-    await runStep("Request Section", () => fillRequestSection());
+    // 7. Request Category
+    await runStep("Request Category", () =>
+        selectDropdown("Request Category", "BI&A - Tech for CF")
+    );
 
-    //-----------------------------------------------------
+    // 8. Request Type
+    await runStep("Request Type", () =>
+        selectDropdown("Request Type", "Data Refresh")
+    );
 
-    await runStep("Dates", () => fillDates(request));
+    // 9. Request Activity Type
+    await runStep("Request Activity Type", () =>
+        selectDropdown("Request Activity Type", "BAU Data Refresh")
+    );
 
-    //-----------------------------------------------------
+    // 10. Application
+    await runStep("Application", () =>
+        selectDropdown("Application", "BI&A - Tech for CF")
+    );
 
-    await runStep("WBS", () => fillWBS());
+    // Wait until AIR ID auto-populates from the Application selection
+    await runStep("AIR ID", () =>
+        waitUntilFilled("sp_formfield_var_air_id")
+    );
 
-    //-----------------------------------------------------
+    // 11. Short Description
+    await runStep("Short Description", () =>
+        setInput("sp_formfield_var_short_desc", request.shortDescription)
+    );
 
-    console.log("");
+    // 12. Long Description
+    await runStep("Long Description", () =>
+        setInput("sp_formfield_var_long_desc", request.longDescription)
+    );
 
-    console.log("===================================");
-
-    console.log("SR FORM FILLED");
-
-    console.log("===================================");
-
+    logStep("SR FORM FILLED");
 }
 
-////////////////////////////////////////////////////
-
 // =========================================================
-// PART D
 // MESSAGE LISTENER
 // =========================================================
 
-chrome.runtime.onMessage.addListener(
+chrome.runtime.onMessage.addListener(function (request, sender, sendResponse) {
 
-    function (request, sender, sendResponse) {
+    if (request.action !== "fillForm") return;
 
-        //----------------------------------------------------
-        // Only process Fill Form action
-        //----------------------------------------------------
+    (async () => {
 
-        if (request.action !== "fillForm") {
-            return;
+        try {
+
+            await fillEntireForm(request);
+
+            alert("✅ SR Form Filled Successfully.");
+
+            sendResponse({ status: "success", message: "SR Form Filled" });
+
+        }
+        catch (error) {
+
+            console.error(error);
+
+            alert("Automation Failed\n\n" + error.message);
+
+            sendResponse({ status: "failed", error: error.message });
         }
 
-        //----------------------------------------------------
-        // Run the async automation in an IIFE so the listener
-        // itself stays synchronous. This lets "return true"
-        // below actually keep the message channel open — an
-        // "async" listener returns a Promise instead of the
-        // literal boolean true, which Chrome ignores, closing
-        // the channel before sendResponse can be delivered.
-        //----------------------------------------------------
+    })();
 
-        (async () => {
-
-            try {
-
-                console.clear();
-
-                console.log("");
-                console.log("======================================");
-                console.log("SR AUTO CREATOR");
-                console.log("Automation Started");
-                console.log("======================================");
-
-                //--------------------------------------------
-                // Fill Entire Form
-                //--------------------------------------------
-
-                await fillEntireForm(request);
-
-                //--------------------------------------------
-                // Success
-                //--------------------------------------------
-
-                console.log("");
-                console.log("======================================");
-                console.log("Automation Completed Successfully");
-                console.log("======================================");
-
-                alert("✅ SR Form Filled Successfully.");
-
-                sendResponse({
-
-                    status: "success",
-
-                    message: "SR Form Filled"
-
-                });
-
-            }
-
-            catch (error) {
-
-                console.error(error);
-
-                alert(
-                    "Automation Failed\n\n" +
-                    error.message
-                );
-
-                sendResponse({
-
-                    status: "failed",
-
-                    error: error.message
-
-                });
-
-            }
-
-        })();
-
-        return true;
-
-    }
-
-);
+    return true;
+});
