@@ -81,11 +81,47 @@ function fireEvents(element) {
 // the popup element visually lingers. Text/date fields need the
 // blur (for Angular validation); the search box must not.
 
-function fireSearchEvents(element) {
+// ---------------------------------------------------------
+// Type Into The Search Box, One Real Character At A Time
+// ---------------------------------------------------------
+// Setting the whole string in one shot and firing one generic
+// event can be missed by frameworks that filter on each
+// keystroke. Typing character-by-character with real key data
+// matches what a person actually does.
+// ---------------------------------------------------------
+
+async function typeIntoSearch(element, text) {
+
+    element.focus();
+
+    nativeSetValue(element, "");
 
     element.dispatchEvent(new Event("input", { bubbles: true }));
-    element.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true }));
-    element.dispatchEvent(new KeyboardEvent("keyup", { bubbles: true }));
+
+    let current = "";
+
+    for (const char of text) {
+
+        current += char;
+
+        element.dispatchEvent(
+            new KeyboardEvent("keydown", {
+                key: char, bubbles: true, cancelable: true
+            })
+        );
+
+        nativeSetValue(element, current);
+
+        element.dispatchEvent(new Event("input", { bubbles: true }));
+
+        element.dispatchEvent(
+            new KeyboardEvent("keyup", {
+                key: char, bubbles: true, cancelable: true
+            })
+        );
+
+        await sleep(80);
+    }
 }
 
 // ---------------------------------------------------------
@@ -190,6 +226,18 @@ async function waitForHighlight(popup, timeout = 4000) {
     return null;
 }
 
+async function waitForNoActiveDropdown(timeout = 5000) {
+
+    const start = Date.now();
+
+    while (Date.now() - start < timeout) {
+
+        if (!document.querySelector(".select2-drop-active")) return;
+
+        await sleep(150);
+    }
+}
+
 async function waitForDropdownOpen(timeout = 10000) {
 
     const start = Date.now();
@@ -241,7 +289,7 @@ function findVisibleLabel(labelText) {
         if (label.classList.contains("select2-offscreen")) continue;
 
         if (
-            label.innerText.trim().toLowerCase() ===
+            label.textContent.trim().toLowerCase() ===
             labelText.trim().toLowerCase()
         ) {
             return label;
@@ -392,7 +440,15 @@ async function selectDropdown(label, value) {
 
     choice.scrollIntoView({ behavior: "smooth", block: "center" });
 
-    await sleep(300);
+    // Make sure the previous field's dropdown (select2 reuses a
+    // single shared popup element across the whole page) has
+    // fully closed before we try to open this one — opening too
+    // soon after the last selection can leave the shared popup
+    // in a stale, half-reset state.
+
+    await waitForNoActiveDropdown();
+
+    await sleep(400);
 
     // Open the dropdown
     realClick(choice);
@@ -401,20 +457,19 @@ async function selectDropdown(label, value) {
 
     await sleep(400);
 
-    // --- Attempt 1: direct match, no typing at all -----------
-    // Small static lists (Yes/No, etc.) already have every
-    // option sitting in the DOM the instant the popup opens.
-    // Touching the search box at all risks Angular re-rendering
-    // the list mid-interaction. Try a plain match first.
+    // Try clicking the option directly first — it may already
+    // be visible without typing anything (small fixed lists like
+    // Yes/No). Only fall back to typing for lists that start
+    // empty and require a search (e.g. Application).
 
-    function findMatch() {
+    function findVisibleMatch() {
 
         const options = popup.querySelectorAll(".select2-result-label");
 
         for (const option of options) {
 
             if (
-                option.innerText.trim().toLowerCase() ===
+                option.textContent.trim().toLowerCase() ===
                 value.trim().toLowerCase()
             ) {
                 return option;
@@ -424,7 +479,7 @@ async function selectDropdown(label, value) {
         return null;
     }
 
-    let matched = findMatch();
+    let matched = findVisibleMatch();
 
     if (matched) {
 
@@ -436,19 +491,11 @@ async function selectDropdown(label, value) {
 
     } else {
 
-        // --- Attempt 2: type into the search box ------------
-        // Needed for large/remote lists (e.g. Application) where
-        // the match doesn't exist until you search for it.
-
         const search = popup.querySelector("input.select2-input");
 
         if (!search) throw new Error('Search box not found in "' + label + '" dropdown.');
 
-        search.focus();
-
-        nativeSetValue(search, value);
-
-        fireSearchEvents(search);
+        await typeIntoSearch(search, value);
 
         const highlighted = await waitForHighlight(popup);
 
@@ -467,7 +514,7 @@ async function selectDropdown(label, value) {
 
         } else {
 
-            matched = findMatch();
+            matched = findVisibleMatch();
 
             if (!matched) {
 
@@ -485,42 +532,77 @@ async function selectDropdown(label, value) {
         }
     }
 
-    try {
+    // What actually matters is whether the correct value landed
+    // in the field — not whether a CSS class says the popup is
+    // "closed" (that flag isn't reliable for every field). Poll
+    // the real displayed value instead.
 
-        await waitForDropdownClosed();
+    const landedText = await (async () => {
 
-    } catch (error) {
+        const start = Date.now();
+
+        while (Date.now() - start < 8000) {
+
+            const text =
+                container.querySelector(".select2-chosen")?.textContent.trim();
+
+            if (text && text.toLowerCase() === value.trim().toLowerCase()) {
+                return text;
+            }
+
+            await sleep(200);
+        }
+
+        return null;
+    })();
+
+    // Tidy up: if the popup is still visually open, close it
+    // properly with Escape (select2's own close mechanism) so
+    // the next field's dropdown doesn't inherit stale state.
+
+    const stillOpenAfter = document.querySelector(".select2-drop-active");
+
+    if (stillOpenAfter) {
+
+        const activeInput =
+            stillOpenAfter.querySelector("input.select2-input") ||
+            document.activeElement;
+
+        activeInput?.dispatchEvent(
+            new KeyboardEvent("keydown", {
+                key: "Escape", code: "Escape", keyCode: 27, which: 27,
+                bubbles: true, cancelable: true
+            })
+        );
+
+        await sleep(200);
+
+        document.body.click();
+
+        await sleep(200);
+    }
+
+    if (!landedText) {
 
         const stillOpen = document.querySelector(".select2-drop-active");
 
         const visibleOptions = stillOpen
             ? [...stillOpen.querySelectorAll(".select2-result-label")]
-                  .map(o => o.innerText.trim())
+                  .map(o => o.textContent.trim())
                   .join(" | ")
-            : "(popup gone, but flag not cleared)";
+            : "(popup gone)";
 
-        error.message +=
-            ' Options visible at timeout: [' + visibleOptions + ']' +
-            ' Container id: ' + (container.id || "(no id)");
-
-        throw error;
-    }
-
-    await sleep(500);
-
-    // Verify the correct value actually landed
-    const chosenText =
-        container.querySelector(".select2-chosen")?.innerText.trim();
-
-    if (!chosenText || chosenText.toLowerCase() !== value.trim().toLowerCase()) {
+        const chosenNow =
+            container.querySelector(".select2-chosen")?.textContent.trim();
 
         throw new Error(
             'Expected "' + value + '" but "' + label +
-            '" shows "' + (chosenText || "(empty)") + '".'
+            '" shows "' + (chosenNow || "(empty)") + '".' +
+            ' Options visible: [' + visibleOptions + ']'
         );
     }
 
-    finished(label + " = " + value);
+    finished(label + " = " + landedText);
 }
 
 // =========================================================
