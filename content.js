@@ -470,51 +470,48 @@ async function searchDropdown(text) {
 }
 
 //---------------------------------------------------------
-// Click Matching Option
+// Confirm Highlighted Result With Enter
+//---------------------------------------------------------
+// Instead of locating and clicking the matching <li> in the
+// results list (fragile: text nodes, highlighting spans,
+// icons can all throw off exact text matching), we type the
+// value into the search box (already done by searchDropdown)
+// and press Enter — exactly what a person does manually.
+// select2 auto-highlights the single filtered match and
+// Enter confirms it, same as mouse click would.
 //---------------------------------------------------------
 
-async function clickDropdownValue(value) {
+async function selectHighlightedResult() {
 
     const popup =
-        await waitForDropdown();
-
-    const options =
-        popup.querySelectorAll(
-            ".select2-result-label"
+        document.querySelector(
+            ".select2-drop-active"
         );
 
-    for (const option of options) {
+    const search =
+        popup?.querySelector(
+            "input.select2-input"
+        );
 
-        if (
-            option.innerText
-                .trim()
-                .toLowerCase() ===
-            value
-                .trim()
-                .toLowerCase()
-        ) {
+    if (!search)
+        throw new Error(
+            "Search box not found for Enter selection."
+        );
 
-            option.scrollIntoView({
-                block: "center"
-            });
-
-            await sleep(300);
-
-            realClick(option);
-
-            await waitUntilDropdownClosed();
-
-            await sleep(1000);
-
-            return;
-
-        }
-
-    }
-
-    throw new Error(
-        value + " not found."
+    search.dispatchEvent(
+        new KeyboardEvent("keydown", {
+            key: "Enter",
+            code: "Enter",
+            keyCode: 13,
+            which: 13,
+            bubbles: true,
+            cancelable: true
+        })
     );
+
+    await waitUntilDropdownClosed();
+
+    await sleep(500);
 
 }
 
@@ -561,7 +558,27 @@ async function selectDropdown(label, value) {
 
     await searchDropdown(value);
 
-    await clickDropdownValue(value);
+    await selectHighlightedResult();
+
+    const chosenText =
+        container
+            .querySelector(".select2-chosen")
+            ?.innerText
+            .trim();
+
+    if (
+        !chosenText ||
+        chosenText.toLowerCase() !==
+            value.trim().toLowerCase()
+    ) {
+
+        throw new Error(
+            'Expected "' + value +
+            '" but field shows "' +
+            (chosenText || "(empty)") + '".'
+        );
+
+    }
 
     finished(label + " Selected");
 
