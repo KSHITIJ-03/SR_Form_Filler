@@ -461,25 +461,46 @@ async function selectDropdown(label, value) {
     // be visible without typing anything (small fixed lists like
     // Yes/No). Only fall back to typing for lists that start
     // empty and require a search (e.g. Application).
+    //
+    // Poll rather than check once — Angular may not have finished
+    // populating the options list at the exact instant we look.
 
-    function findVisibleMatch() {
+    async function findVisibleMatch(timeout = 1200) {
 
-        const options = popup.querySelectorAll(".select2-result-label");
+        const start = Date.now();
 
-        for (const option of options) {
+        while (Date.now() - start < timeout) {
 
-            if (
-                option.textContent.trim().toLowerCase() ===
-                value.trim().toLowerCase()
-            ) {
-                return option;
+            // Re-query fresh each time — Angular may tear down and
+            // rebuild the shared select2 popup rather than mutating
+            // it in place, which would make a cached reference
+            // silently go stale even though the widget on screen
+            // looks perfectly normal.
+
+            const livePopup = document.querySelector(".select2-drop-active");
+
+            if (livePopup) {
+
+                const options = livePopup.querySelectorAll(".select2-result-label");
+
+                for (const option of options) {
+
+                    if (
+                        option.textContent.trim().toLowerCase() ===
+                        value.trim().toLowerCase()
+                    ) {
+                        return option;
+                    }
+                }
             }
+
+            await sleep(150);
         }
 
         return null;
     }
 
-    let matched = findVisibleMatch();
+    let matched = await findVisibleMatch();
 
     if (matched) {
 
@@ -491,44 +512,52 @@ async function selectDropdown(label, value) {
 
     } else {
 
-        const search = popup.querySelector("input.select2-input");
+        const search = document.querySelector(".select2-drop-active input.select2-input");
 
         if (!search) throw new Error('Search box not found in "' + label + '" dropdown.');
 
         await typeIntoSearch(search, value);
 
-        const highlighted = await waitForHighlight(popup);
+        await sleep(400);
 
-        if (highlighted) {
+        // Try Enter first (works when select2 highlights normally)
+        search.dispatchEvent(
+            new KeyboardEvent("keydown", {
+                key: "Enter", code: "Enter", keyCode: 13, which: 13,
+                bubbles: true, cancelable: true
+            })
+        );
 
-            search.dispatchEvent(
-                new KeyboardEvent("keydown", {
-                    key: "Enter",
-                    code: "Enter",
-                    keyCode: 13,
-                    which: 13,
-                    bubbles: true,
-                    cancelable: true
-                })
-            );
+        await sleep(300);
 
-        } else {
+        // If Enter didn't close it, try clicking the now-filtered option
+        if (document.querySelector(".select2-drop-active")) {
 
-            matched = findVisibleMatch();
+            const filteredMatch = await findVisibleMatch(1000);
 
-            if (!matched) {
+            if (filteredMatch) {
 
-                throw new Error(
-                    'No option highlighted or matched by text for "' +
-                    value + '".'
-                );
+                filteredMatch.scrollIntoView({ block: "center" });
+
+                await sleep(200);
+
+                realClick(filteredMatch);
             }
+        }
 
-            matched.scrollIntoView({ block: "center" });
+        // Last resort: blur/click away. Evidence shows select2
+        // auto-commits the filtered match on blur even when our
+        // own Enter/click simulation doesn't register — the exact
+        // internal reason is unclear, but it's a reliable signal
+        // this widget responds to, so we trigger it deliberately
+        // rather than relying on an accidental one (like alert()
+        // stealing focus).
 
-            await sleep(200);
+        if (document.querySelector(".select2-drop-active")) {
 
-            realClick(matched);
+            document.body.click();
+
+            await sleep(400);
         }
     }
 
