@@ -110,6 +110,38 @@ function triggerEvents(element) {
 }
 
 // ---------------------------------------------------------
+// Native Value Setter
+// ---------------------------------------------------------
+// Some frameworks (React, and occasionally Angular material
+// wrappers) override the native "value" property with their
+// own getter/setter, so plain `element.value = x` can be
+// silently ignored or immediately overwritten. Calling the
+// setter straight off the native prototype guarantees the
+// underlying DOM value actually changes, regardless of what
+// the framework has patched on top of it.
+// ---------------------------------------------------------
+
+function nativeSetValue(element, value) {
+
+    const prototype =
+        element.tagName === "TEXTAREA"
+            ? window.HTMLTextAreaElement.prototype
+            : window.HTMLInputElement.prototype;
+
+    const setter =
+        Object.getOwnPropertyDescriptor(
+            prototype, "value"
+        )?.set;
+
+    if (setter) {
+        setter.call(element, value);
+    } else {
+        element.value = value;
+    }
+
+}
+
+// ---------------------------------------------------------
 // Set Textbox
 // ---------------------------------------------------------
 
@@ -132,11 +164,32 @@ async function setInput(id, value) {
 
     element.focus();
 
-    element.value = value;
+    nativeSetValue(element, value);
 
     triggerEvents(element);
 
+    element.dispatchEvent(
+        new FocusEvent("blur", {
+            bubbles: true
+        })
+    );
+
     await sleep(500);
+
+    // Confirm the value actually stuck. If a validator reset
+    // it, or the field wasn't ready/enabled yet, fail loudly
+    // here with the field id instead of silently moving on
+    // with an empty form field.
+
+    if (element.value.trim() !== String(value).trim()) {
+
+        throw new Error(
+            'Field "' + id +
+            '" shows "' + element.value +
+            '" instead of "' + value + '" after setting.'
+        );
+
+    }
 
     console.log("Done :", id);
 
