@@ -8,11 +8,17 @@ padding:15px;
 
 }
 
-input,textarea{
+input,textarea,select{
 
 width:100%;
 
 margin-bottom:10px;
+
+}
+
+select{
+
+height:36px;
 
 }
 

@@ -10,11 +10,39 @@
 
     <h2>SR Auto Creator</h2>
 
-    <label>Short Description</label>
-    <input id="shortDesc" type="text">
+    <label>Dataset</label>
+    <select id="dataset">
+        <option value="">-- Select a dataset --</option>
 
-    <label>Long Description</label>
-    <textarea id="longDesc"></textarea>
+        <optgroup label="Weekly Datasets">
+            <option value="song">Song weekly refresh</option>
+            <option value="alliance">Alliance weekly refresh</option>
+            <option value="global">Global weekly refresh</option>
+            <option value="growth">Growth Services weekly refresh</option>
+            <option value="wfo">WFO Stagging and Song One Interactive</option>
+            <option value="accountTargets">Song Account Level Targets</option>
+            <option value="solutionAssets">Solution and Assets</option>
+        </optgroup>
+
+        <optgroup label="Month End Datasets">
+            <option value="prevYearMonthend">Previous Year Monthend pipeline for X-Co</option>
+            <option value="preClose">Pre close dataset</option>
+            <option value="growthServiceME">Growth service ME pipeline</option>
+            <option value="songME">Song ME pipeline</option>
+            <option value="globalME">Global ME pipeline</option>
+            <option value="salesContribution">Sales Contribution Data</option>
+            <option value="allianceME">Alliance ME pipeline</option>
+            <option value="campaignME">Campaign ME Pipeline</option>
+            <option value="allianceSalesME">Alliance Sales ME</option>
+            <option value="growthServiceSalesME">Growth service Sales ME</option>
+            <option value="globalSalesME">Global Sales ME</option>
+            <option value="songSales">Song Sales</option>
+            <option value="songGilc">Song Gilc</option>
+            <option value="competitorAnalysis">Competitor Analysis</option>
+            <option value="allianceAnalysis">Alliance Analysis</option>
+            <option value="chargeability">Chargeability</option>
+        </optgroup>
+    </select>
 
     <label>Start Date</label>
     <input id="startDate" type="date">
