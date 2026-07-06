@@ -251,19 +251,32 @@ async function waitForDropdownOpen(timeout = 10000) {
 
 function findVisibleLabel(labelText) {
 
-    const labels = document.querySelectorAll("label");
+    const target = labelText.trim().toLowerCase();
 
-    for (const label of labels) {
+    const labels = [...document.querySelectorAll("label")]
+        .filter(l => !l.classList.contains("select2-offscreen"));
 
-        if (label.classList.contains("select2-offscreen")) continue;
+    // Real ServiceNow field captions carry the "field-label" class.
+    // Section headers, hint text, and validation labels don't —
+    // prefer real captions to avoid matching a decoy with similar
+    // starting text (e.g. "Application Information" header when
+    // searching for "Application").
 
-        if (
-            label.textContent.trim().toLowerCase()
-                .startsWith(labelText.trim().toLowerCase())
-        ) {
-            return label;
-        }
-    }
+    const fieldLabels = labels.filter(l => l.classList.contains("field-label"));
+
+    const pool = fieldLabels.length ? fieldLabels : labels;
+
+    const exact = pool.find(
+        l => l.textContent.trim().toLowerCase() === target
+    );
+
+    if (exact) return exact;
+
+    const starts = pool.find(
+        l => l.textContent.trim().toLowerCase().startsWith(target)
+    );
+
+    if (starts) return starts;
 
     throw new Error('Label not found: "' + labelText + '"');
 }
@@ -282,6 +295,15 @@ function findFieldControl(labelText) {
         const target = document.getElementById(forId);
 
         if (target) {
+
+            // The `for` id may point directly at the select2
+            // container itself (select2 sometimes names the
+            // container "s2id_<autogen-id>" and links the label
+            // straight to it, with no separate hidden element).
+
+            if (target.classList.contains("select2-container")) {
+                return { type: "select2", element: target };
+            }
 
             if (target.tagName === "SELECT") {
 
@@ -330,6 +352,33 @@ function findFieldControl(labelText) {
         const nativeSelect = scope.querySelector("select");
 
         if (nativeSelect) return { type: "select", element: nativeSelect };
+
+        scope = scope.parentElement;
+
+        depth++;
+    }
+
+    // 3. Fallback: input-based select2 widgets (like Application)
+    //    don't link cleanly via the label's `for` attribute or sit
+    //    inside a simple ancestor scope with a native select. Climb
+    //    ancestors looking for the search-focus input directly —
+    //    the technique that reliably found Application earlier.
+
+    scope = label.parentElement;
+    depth = 0;
+
+    while (scope && depth < 6) {
+
+        const combo = scope.querySelector("input.select2-focusser");
+
+        if (combo) {
+
+            const focusserContainer = combo.closest(".select2-container");
+
+            if (focusserContainer) {
+                return { type: "select2", element: focusserContainer };
+            }
+        }
 
         scope = scope.parentElement;
 
