@@ -3,6 +3,7 @@
 
 <head>
     <meta charset="utf-8">
+    <title>SR Auto Creator</title>
     <link rel="stylesheet" href="styles.css">
 </head>
 
@@ -10,49 +11,214 @@
 
     <h2>SR Auto Creator</h2>
 
-    <label>Dataset</label>
+    <label for="dataset">Dataset</label>
+
     <select id="dataset">
-        <option value="">-- Select a dataset --</option>
 
-        <optgroup label="Weekly Datasets">
-            <option value="song">Song weekly refresh</option>
-            <option value="alliance">Alliance weekly refresh</option>
-            <option value="global">Global weekly refresh</option>
-            <option value="growth">Growth Services weekly refresh</option>
-            <option value="wfo">WFO Stagging and Song One Interactive</option>
-            <option value="accountTargets">Song Account Level Targets</option>
-            <option value="solutionAssets">Solution and Assets</option>
+        <option value="">-- Select a Dataset --</option>
+
+        <!-- ========================================= -->
+        <!-- SONG SPD - WEEKLY -->
+        <!-- ========================================= -->
+
+        <optgroup label="SONG SPD - Weekly">
+
+            <option value="song">
+                Song Weekly Refresh
+            </option>
+
+            <option value="alliance">
+                Alliance Weekly Refresh
+            </option>
+
+            <option value="global">
+                Global Weekly Refresh
+            </option>
+
+            <option value="growth">
+                Growth Services Weekly Refresh
+            </option>
+
+            <option value="wfo">
+                WFO Staging and Song One Interactive
+            </option>
+
+            <option value="accountTargets">
+                Song Account Level Targets
+            </option>
+
+            <option value="solutionAssets">
+                Solution and Assets
+            </option>
+
         </optgroup>
 
-        <optgroup label="Month End Datasets">
-            <option value="prevYearMonthend">Previous Year Monthend pipeline for X-Co</option>
-            <option value="preClose">Pre close dataset</option>
-            <option value="growthServiceME">Growth service ME pipeline</option>
-            <option value="songME">Song ME pipeline</option>
-            <option value="globalME">Global ME pipeline</option>
-            <option value="salesContribution">Sales Contribution Data</option>
-            <option value="allianceME">Alliance ME pipeline</option>
-            <option value="campaignME">Campaign ME Pipeline</option>
-            <option value="allianceSalesME">Alliance Sales ME</option>
-            <option value="growthServiceSalesME">Growth service Sales ME</option>
-            <option value="globalSalesME">Global Sales ME</option>
-            <option value="songSales">Song Sales</option>
-            <option value="songGilc">Song Gilc</option>
-            <option value="competitorAnalysis">Competitor Analysis</option>
-            <option value="allianceAnalysis">Alliance Analysis</option>
-            <option value="chargeability">Chargeability</option>
+
+        <!-- ========================================= -->
+        <!-- SONG XCo -->
+        <!-- ========================================= -->
+
+        <optgroup label="SONG XCo - Month End">
+
+            <option value="prevYearMonthend">
+                Previous Year Month End
+            </option>
+
+            <option value="preClose">
+                Pre Close
+            </option>
+
+            <option value="growthServiceME">
+                Growth Service ME
+            </option>
+
+            <option value="songME">
+                Song ME
+            </option>
+
+            <option value="globalME">
+                Global ME
+            </option>
+
+            <option value="salesContribution">
+                Sales Contribution
+            </option>
+
+            <option value="allianceME">
+                Alliance ME
+            </option>
+
+            <option value="campaignME">
+                Campaign ME
+            </option>
+
+            <option value="allianceSalesME">
+                Alliance Sales ME
+            </option>
+
+            <option value="growthServiceSalesME">
+                Growth Service Sales ME
+            </option>
+
+            <option value="globalSalesME">
+                Global Sales ME
+            </option>
+
+            <option value="songSales">
+                Song Sales
+            </option>
+
+            <option value="songGilc">
+                Song GILC
+            </option>
+
+            <option value="competitorAnalysis">
+                Competitor Analysis
+            </option>
+
+            <option value="allianceAnalysis">
+                Alliance Analysis
+            </option>
+
+            <option value="chargeability">
+                Chargeability
+            </option>
+
         </optgroup>
+
+
+        <!-- ========================================= -->
+        <!-- NLCR -->
+        <!-- ========================================= -->
+
+        <optgroup label="NLCR">
+
+            <option value="sortFile">
+                Sort File
+            </option>
+
+            <option value="campaignInfo">
+                Campaign Info
+            </option>
+
+            <option value="campaignAcc">
+                Campaign Acc
+            </option>
+
+            <option value="globalData">
+                Global Data
+            </option>
+
+            <option value="sortME">
+                Sort ME Data
+            </option>
+
+        </optgroup>
+
+
+        <!-- ========================================= -->
+        <!-- S&CGN -->
+        <!-- ========================================= -->
+
+        <optgroup label="S&CGN">
+
+            <option value="utilization">
+                Utilization
+            </option>
+
+            <option value="pal">
+                PAL
+            </option>
+
+            <option value="roster">
+                Roster (Headcount)
+            </option>
+
+            <option value="productivityGN">
+                Productivity GN
+            </option>
+
+            <option value="attritionGN">
+                Attrition GN
+            </option>
+
+            <option value="supplyDemand">
+                Supply and Demand
+            </option>
+
+            <option value="productivityGNMid">
+                Productivity GN (Mid-Month)
+            </option>
+
+        </optgroup>
+
     </select>
 
-    <label>Start Date</label>
-    <input id="startDate" type="date">
 
-    <label>End Date</label>
-    <input id="endDate" type="date">
+    <label for="startDate">
+        Start Date
+    </label>
+
+    <input
+        type="date"
+        id="startDate"
+    >
+
+
+    <label for="endDate">
+        End Date
+    </label>
+
+    <input
+        type="date"
+        id="endDate"
+    >
+
 
     <button id="fillButton">
         Fill Form
     </button>
+
 
     <script src="popup.js"></script>
 
