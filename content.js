@@ -1,11 +1,6 @@
 // =========================================================
 // SR AUTO CREATOR — CONTENT SCRIPT
 // =========================================================
-// Every select2 dropdown is handled the same way a person
-// does it manually: open it, type the value, press Enter.
-// We never click a result row in the list — Enter confirms
-// whatever select2 has highlighted after filtering.
-// =========================================================
 
 function sleep(ms) {
     return new Promise(resolve => setTimeout(resolve, ms));
@@ -20,6 +15,35 @@ function logStep(step) {
 
 function finished(step) {
     console.log("✓ " + step);
+}
+
+// ---------------------------------------------------------
+// Get The Real, Currently-Visible Active Dropdown
+// ---------------------------------------------------------
+// The class "select2-drop-active" can linger on a popup even
+// after it's functionally closed and hidden (display:none),
+// with stale leftover content from the PREVIOUS field. There
+// can be more than one such element in the DOM at once.
+// Checking the class alone is not enough — always confirm the
+// element is actually visible on screen before trusting it.
+// ---------------------------------------------------------
+
+function getRealActiveDropdown() {
+
+    const candidates = document.querySelectorAll(".select2-drop-active");
+
+    for (const el of candidates) {
+
+        if (el.style.display === "none") continue;
+
+        const rect = el.getBoundingClientRect();
+
+        if (rect.width === 0 || rect.height === 0) continue;
+
+        return el;
+    }
+
+    return null;
 }
 
 // ---------------------------------------------------------
@@ -75,19 +99,8 @@ function fireEvents(element) {
     element.dispatchEvent(new FocusEvent("blur", { bubbles: true }));
 }
 
-// select2's search box must NOT receive a synthetic blur while
-// the dropdown is open — select2 treats blur as "user left the
-// field" and can silently clear/close its results, even though
-// the popup element visually lingers. Text/date fields need the
-// blur (for Angular validation); the search box must not.
-
 // ---------------------------------------------------------
 // Type Into The Search Box, One Real Character At A Time
-// ---------------------------------------------------------
-// Setting the whole string in one shot and firing one generic
-// event can be missed by frameworks that filter on each
-// keystroke. Typing character-by-character with real key data
-// matches what a person actually does.
 // ---------------------------------------------------------
 
 async function typeIntoSearch(element, text) {
@@ -105,9 +118,7 @@ async function typeIntoSearch(element, text) {
         current += char;
 
         element.dispatchEvent(
-            new KeyboardEvent("keydown", {
-                key: char, bubbles: true, cancelable: true
-            })
+            new KeyboardEvent("keydown", { key: char, bubbles: true, cancelable: true })
         );
 
         nativeSetValue(element, current);
@@ -115,9 +126,7 @@ async function typeIntoSearch(element, text) {
         element.dispatchEvent(new Event("input", { bubbles: true }));
 
         element.dispatchEvent(
-            new KeyboardEvent("keyup", {
-                key: char, bubbles: true, cancelable: true
-            })
+            new KeyboardEvent("keyup", { key: char, bubbles: true, cancelable: true })
         );
 
         await sleep(80);
@@ -206,33 +215,13 @@ async function waitUntilFilled(id, timeout = 15000) {
 // SELECT2 DROPDOWNS
 // =========================================================
 
-// ---------------------------------------------------------
-// Wait For The Popup To Open / Close
-// ---------------------------------------------------------
-
-async function waitForHighlight(popup, timeout = 4000) {
-
-    const start = Date.now();
-
-    while (Date.now() - start < timeout) {
-
-        const highlighted = popup.querySelector(".select2-highlighted");
-
-        if (highlighted) return highlighted;
-
-        await sleep(150);
-    }
-
-    return null;
-}
-
 async function waitForNoActiveDropdown(timeout = 5000) {
 
     const start = Date.now();
 
     while (Date.now() - start < timeout) {
 
-        if (!document.querySelector(".select2-drop-active")) return;
+        if (!getRealActiveDropdown()) return;
 
         await sleep(150);
     }
@@ -244,7 +233,7 @@ async function waitForDropdownOpen(timeout = 10000) {
 
     while (Date.now() - start < timeout) {
 
-        const popup = document.querySelector(".select2-drop-active");
+        const popup = getRealActiveDropdown();
 
         if (popup) return popup;
 
@@ -254,30 +243,10 @@ async function waitForDropdownOpen(timeout = 10000) {
     throw new Error("Dropdown never opened.");
 }
 
-async function waitForDropdownClosed(timeout = 10000) {
-
-    const start = Date.now();
-
-    while (Date.now() - start < timeout) {
-
-        if (!document.querySelector(".select2-drop-active")) return;
-
-        await sleep(200);
-    }
-
-    throw new Error("Dropdown never closed.");
-}
-
 // ---------------------------------------------------------
 // Find A Field's Control — Native <select> Or Select2
-// ---------------------------------------------------------
-// Not every dropdown on this form is select2. Plain, short
-// option lists are often rendered as native <select>
-// elements. Blindly climbing the DOM looking for "any nearby
-// select2 widget" can accidentally grab an unrelated field's
-// select2 control when the actual field has none — so we use
-// the label's `for` attribute first (the reliable, direct
-// link) and only fall back to a *bounded* ancestor search.
+// (Verified against this page's real DOM: label[for] +
+// select2's deterministic "s2id_" container id convention)
 // ---------------------------------------------------------
 
 function findVisibleLabel(labelText) {
@@ -303,8 +272,8 @@ function findFieldControl(labelText) {
 
     const label = findVisibleLabel(labelText);
 
-    // 1. Trust the label's `for` attribute if present — the
-    //    most direct, unambiguous link to the real control.
+    // 1. Trust the label's `for` attribute — the direct,
+    //    unambiguous link to the real control.
 
     const forId = label.getAttribute("for");
 
@@ -320,8 +289,6 @@ function findFieldControl(labelText) {
                 // the original (class "select2-offscreen") and
                 // building the visible UI as a sibling container
                 // with a deterministic id: "s2id_" + original id.
-                // Using that exact id avoids matching an unrelated
-                // select2 container elsewhere in a broad subtree.
 
                 let enhancedContainer =
                     document.getElementById("s2id_" + target.id);
@@ -418,7 +385,7 @@ async function selectNative(label, element, value) {
 }
 
 // ---------------------------------------------------------
-// Select A Value: Open → Type → Enter → Verify
+// Select A Value: Open → Match/Type → Confirm → Verify
 // ---------------------------------------------------------
 
 async function selectDropdown(label, value) {
@@ -440,11 +407,9 @@ async function selectDropdown(label, value) {
 
     choice.scrollIntoView({ behavior: "smooth", block: "center" });
 
-    // Make sure the previous field's dropdown (select2 reuses a
-    // single shared popup element across the whole page) has
-    // fully closed before we try to open this one — opening too
-    // soon after the last selection can leave the shared popup
-    // in a stale, half-reset state.
+    // Make sure any previous field's dropdown has fully cleared
+    // (visibility-checked, not just class-checked) before opening
+    // this one.
 
     await waitForNoActiveDropdown();
 
@@ -453,31 +418,48 @@ async function selectDropdown(label, value) {
     // Open the dropdown
     realClick(choice);
 
-    const popup = await waitForDropdownOpen();
+    await waitForDropdownOpen();
 
-    await sleep(400);
+    await sleep(1200);
 
-    // Try clicking the option directly first — it may already
-    // be visible without typing anything (small fixed lists like
-    // Yes/No). Only fall back to typing for lists that start
-    // empty and require a search (e.g. Application).
-    //
-    // Poll rather than check once — Angular may not have finished
-    // populating the options list at the exact instant we look.
+    // Wait for the options list to actually populate — some
+    // fields load their choices asynchronously.
 
-    async function findVisibleMatch(timeout = 1200) {
+    const optionsLoaded = await (async () => {
+
+        const start = Date.now();
+
+        while (Date.now() - start < 4000) {
+
+            const livePopup = getRealActiveDropdown();
+
+            if (livePopup && livePopup.querySelectorAll(".select2-result-label").length > 0) {
+                return true;
+            }
+
+            await sleep(150);
+        }
+
+        return false;
+    })();
+
+    if (!optionsLoaded) {
+
+        throw new Error("Dropdown opened but options never populated inside the DOM.");
+    }
+
+    // Try clicking the option directly first — it may already be
+    // visible without typing anything (small fixed lists). Only
+    // fall back to typing for lists that need a search (e.g.
+    // Application).
+
+    async function findVisibleMatch(timeout = 3000) {
 
         const start = Date.now();
 
         while (Date.now() - start < timeout) {
 
-            // Re-query fresh each time — Angular may tear down and
-            // rebuild the shared select2 popup rather than mutating
-            // it in place, which would make a cached reference
-            // silently go stale even though the widget on screen
-            // looks perfectly normal.
-
-            const livePopup = document.querySelector(".select2-drop-active");
+            const livePopup = getRealActiveDropdown();
 
             if (livePopup) {
 
@@ -512,7 +494,9 @@ async function selectDropdown(label, value) {
 
     } else {
 
-        const search = document.querySelector(".select2-drop-active input.select2-input");
+        const livePopup = getRealActiveDropdown();
+
+        const search = livePopup?.querySelector("input.select2-input");
 
         if (!search) throw new Error('Search box not found in "' + label + '" dropdown.');
 
@@ -520,7 +504,7 @@ async function selectDropdown(label, value) {
 
         await sleep(400);
 
-        // Try Enter first (works when select2 highlights normally)
+        // Try Enter first
         search.dispatchEvent(
             new KeyboardEvent("keydown", {
                 key: "Enter", code: "Enter", keyCode: 13, which: 13,
@@ -531,7 +515,7 @@ async function selectDropdown(label, value) {
         await sleep(300);
 
         // If Enter didn't close it, try clicking the now-filtered option
-        if (document.querySelector(".select2-drop-active")) {
+        if (getRealActiveDropdown()) {
 
             const filteredMatch = await findVisibleMatch(1000);
 
@@ -545,15 +529,9 @@ async function selectDropdown(label, value) {
             }
         }
 
-        // Last resort: blur/click away. Evidence shows select2
-        // auto-commits the filtered match on blur even when our
-        // own Enter/click simulation doesn't register — the exact
-        // internal reason is unclear, but it's a reliable signal
-        // this widget responds to, so we trigger it deliberately
-        // rather than relying on an accidental one (like alert()
-        // stealing focus).
-
-        if (document.querySelector(".select2-drop-active")) {
+        // Last resort: blur/click away — this widget has been
+        // observed to auto-commit the filtered match on blur.
+        if (getRealActiveDropdown()) {
 
             document.body.click();
 
@@ -561,10 +539,9 @@ async function selectDropdown(label, value) {
         }
     }
 
-    // What actually matters is whether the correct value landed
-    // in the field — not whether a CSS class says the popup is
-    // "closed" (that flag isn't reliable for every field). Poll
-    // the real displayed value instead.
+    // What actually matters: did the correct value land in the
+    // field? Poll the real displayed text rather than trusting a
+    // CSS "closed" flag.
 
     const landedText = await (async () => {
 
@@ -585,11 +562,11 @@ async function selectDropdown(label, value) {
         return null;
     })();
 
-    // Tidy up: if the popup is still visually open, close it
-    // properly with Escape (select2's own close mechanism) so
-    // the next field's dropdown doesn't inherit stale state.
+    // Tidy up: if the popup is still visually open, close it with
+    // Escape (select2's own close mechanism) so the next field's
+    // dropdown doesn't inherit stale state.
 
-    const stillOpenAfter = document.querySelector(".select2-drop-active");
+    const stillOpenAfter = getRealActiveDropdown();
 
     if (stillOpenAfter) {
 
@@ -613,7 +590,7 @@ async function selectDropdown(label, value) {
 
     if (!landedText) {
 
-        const stillOpen = document.querySelector(".select2-drop-active");
+        const stillOpen = getRealActiveDropdown();
 
         const visibleOptions = stillOpen
             ? [...stillOpen.querySelectorAll(".select2-result-label")]
@@ -692,7 +669,7 @@ async function fillEntireForm(request) {
 
     // 7. Request Category
     await runStep("Request Category", () =>
-        selectDropdown("Request Category", "BI&A - Tech for CF")
+        selectDropdown("Request Category", "BI&A-Tech for CF")
     );
 
     // 8. Request Type
