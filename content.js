@@ -258,8 +258,8 @@ function findVisibleLabel(labelText) {
         if (label.classList.contains("select2-offscreen")) continue;
 
         if (
-            label.textContent.trim().toLowerCase() ===
-            labelText.trim().toLowerCase()
+            label.textContent.trim().toLowerCase()
+                .startsWith(labelText.trim().toLowerCase())
         ) {
             return label;
         }
