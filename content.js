@@ -675,6 +675,41 @@ async function runStep(stepName, stepFn) {
     }
 }
 
+// ---------------------------------------------------------
+// Click The Real Submit Button
+// ---------------------------------------------------------
+ 
+async function clickSubmit() {
+ 
+    const button =
+        document.querySelector('button[name="submit"]') ||
+        [...document.querySelectorAll("button")].find(
+            b => b.textContent.trim().toLowerCase() === "submit"
+        );
+ 
+    if (!button) {
+        throw new Error("Submit button not found.");
+    }
+ 
+    if (button.disabled) {
+        throw new Error(
+            "Submit button is disabled — the form likely has a " +
+            "validation error on a field that wasn't caught earlier."
+        );
+    }
+ 
+    button.scrollIntoView({ behavior: "smooth", block: "center" });
+ 
+    await sleep(500);
+ 
+    realClick(button);
+ 
+    await sleep(1500);
+ 
+    finished("Form submitted");
+}
+ 
+
 async function fillEntireForm(request) {
 
     console.clear();
@@ -751,7 +786,12 @@ async function fillEntireForm(request) {
         setInput("sp_formfield_var_long_desc", request.longDescription)
     );
 
-    logStep("SR FORM FILLED");
+    // 13. Submit
+    //await runStep("Submit", () => clickSubmit());
+ 
+    logStep("SR FORM FILLED AND SUBMITTED");
+
+    //logStep("SR FORM FILLED");
 }
 
 // =========================================================

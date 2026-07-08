@@ -1,3 +1,97 @@
+// =============================================
+// Returns 1st, 2nd, 3rd, 4th...
+// =============================================
+
+function getOrdinal(day) {
+
+    if (day > 3 && day < 21)
+        return "th";
+
+    switch (day % 10) {
+
+        case 1:
+            return "st";
+
+        case 2:
+            return "nd";
+
+        case 3:
+            return "rd";
+
+        default:
+            return "th";
+    }
+}
+
+
+// =============================================
+// Last Day of Previous Month
+// Example:
+// July -> 30th June
+// August -> 31st July
+// =============================================
+
+function getPreviousMonthLastDate() {
+
+    const today = new Date();
+
+    const lastDay = new Date(
+        today.getFullYear(),
+        today.getMonth(),
+        0
+    );
+
+    const day = lastDay.getDate();
+
+    const month = lastDay.toLocaleString("en-GB", {
+        month: "long"
+    });
+
+    const year = lastDay.getFullYear();
+
+    return `${day}${getOrdinal(day)} ${month} ${year}`;
+}
+
+
+// =============================================
+// Last Friday
+// Example:
+// Today = Tuesday -> previous Friday
+// Today = Friday -> previous Friday
+// =============================================
+
+function getLastFriday() {
+
+    const today = new Date();
+
+    const lastFriday = new Date(today);
+
+    // Friday = 5
+    let diff = (today.getDay() + 2) % 7;
+
+    // If today is Friday, use previous Friday
+    if (diff === 0)
+        diff = 7;
+
+    lastFriday.setDate(today.getDate() - diff);
+
+    const day = lastFriday.getDate();
+
+    const month = lastFriday.toLocaleString("en-GB", {
+        month: "long"
+    });
+
+    const year = lastFriday.getFullYear();
+
+    return `${day}${getOrdinal(day)} ${month} ${year}`;
+
+}
+
+
+const LAST_FRIDAY = getLastFriday();
+
+const LAST_MONTH_END = getPreviousMonthLastDate();
+
 // ---------------------------------------------------------
 // Dataset -> Short / Long Description Lookup
 // ---------------------------------------------------------
@@ -266,7 +360,89 @@ const DATASETS = {
             "S&C GN:- As part of this task, will be loading Productivity GN Mid-Month data.",
         longDescription:
             "As part of this task, data for the Productivity GN Mid-Month file will be loaded and refreshed to support interim productivity reporting. This includes processing the latest source file, validating data quality, and updating downstream reporting datasets."
+    },
+
+    // =====================================================
+    // GTD
+    // =====================================================
+
+    nwdWeekly: {
+        shortDescription:
+            `GTD- NWD data load - as of ${LAST_FRIDAY}.`,
+        longDescription:
+            "The NWD monthly data will be loaded in staging and fact tables and views of the database to refresh the production workspace."
+    },
+
+    techFinancialsweekly: {
+        shortDescription:
+            `GTD- Tech Financials data load - as of ${LAST_FRIDAY}`,
+        longDescription:
+            "The Tech Financials monthly data will be loaded in staging and fact tables and views of the database to refresh the production workspace."
+    },
+
+    nwdMonthly: {
+        shortDescription:
+            `GTD- NWD data load - as of ${LAST_MONTH_END}.`,
+        longDescription:
+            "The NWD monthly data will be loaded in staging and fact tables and views of the database to refresh the production workspace."
+    },
+
+    techFinancialsmonthly: {
+        shortDescription:
+            `GTD- Tech Financials data load - as of ${LAST_MONTH_END}`,
+        longDescription:
+            "The Tech Financials monthly data will be loaded in staging and fact tables and views of the database to refresh the production workspace."
+    },
+
+    // =====================================================
+    // IX
+    // =====================================================
+
+    orladeWeekly: {
+        shortDescription:
+            `IX - Acquisition - Orlade dataload as of ${LAST_FRIDAY}.`,
+        longDescription:
+            `Performed the IX Acquisition – Orlade Dataload as of ${LAST_FRIDAY} as part of the Acquisition data integration process. The activity involved preparing and validating the Orlade source file to ensure the required structure, mappings, and business rules were aligned with the expected load format. The dataload was executed through the required SQL/SSIS workflow, and the data was successfully loaded into the target staging and processing tables. Post-load validation included record count reconciliation, key field verification, and data quality checks to ensure data accuracy and completeness. This ensured the Orlade acquisition data as of 3rd July was processed successfully and made available for downstream reporting and analytics.`
+    },
+
+    anserClientMappingWeekly: {
+        shortDescription:
+            `IX- Anser Client Mapping data load - as of ${LAST_FRIDAY}`,
+        longDescription:
+            `The Anser Client Mapping weekly data will be loaded in staging and fact tables and views of the database to refresh the production workspace.`
+    },
+
+    orladeMonthly: {
+        shortDescription:
+            `IX- Orlade data load - as of ${LAST_MONTH_END}.`,
+        longDescription:
+            `The Orlade monthly data will be loaded in staging and fact tables and views of the database to refresh the production workspace.`
+    },
+
+    anserClientMappingMonthly: {
+        shortDescription:
+            `IX- Anser Client Mapping data load - as of ${LAST_MONTH_END}`,
+        longDescription:
+            `The Anser Client Mapping monthly data will be loaded in staging and fact tables and views of the database to refresh the production workspace.`
+    },
+
+    orladeFortnightly: {
+        shortDescription:
+            `IX- Orlade data load - as of ${LAST_FRIDAY}.`,
+        longDescription:
+            `The Orlade fortnightly data will be loaded in staging and fact tables and views of the database to refresh the production workspace.`
+    },
+
+    anserClientMappingFortnightly: {
+        shortDescription:
+            `IX - As part of this task, we will be loading Anser Client Mapping fortnightly file as of ${LAST_FRIDAY}.`,
+        longDescription:
+            `As part of this task, we will implement the loading of the Anser Client Mapping fortnightly file as of ${LAST_FRIDAY} into the IX data processing pipeline. The process will extract, transform, and load the latest fortnightly data from the source file into the target IX tables, ensuring that all required fields are mapped according to the business rules. Data validation and quality checks will be performed to verify completeness, accuracy, and consistency before the data is made available for downstream reporting.`
     }
+
+
+
+    
 
 };
 
