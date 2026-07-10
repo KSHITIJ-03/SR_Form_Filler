@@ -787,7 +787,7 @@ async function fillEntireForm(request) {
     );
 
     // 13. Submit
-    //await runStep("Submit", () => clickSubmit());
+    await runStep("Submit", () => clickSubmit());
  
     logStep("SR FORM FILLED AND SUBMITTED");
 
