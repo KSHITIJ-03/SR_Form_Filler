@@ -787,11 +787,33 @@ async function fillEntireForm(request) {
     );
 
     // 13. Submit
-    await runStep("Submit", () => clickSubmit());
+    //await runStep("Submit", () => clickSubmit());
  
-    logStep("SR FORM FILLED AND SUBMITTED");
+    //logStep("SR FORM FILLED AND SUBMITTED");
 
-    //logStep("SR FORM FILLED");
+    // 13. Submit
+    //await chrome.storage.local.set({ awaitingRitmCapture: true });
+    await chrome.storage.local.set({
+        awaitingRitmCapture: true,
+        pendingDatasetLabel: request.datasetLabel || ""
+    });
+
+    try {
+
+        await runStep("Submit", () => clickSubmit());
+
+    } catch (error) {
+
+        // Submit didn't actually succeed — don't leave the flag
+        // set, or some unrelated future page load could wrongly
+        // trigger a RITM capture.
+
+        await chrome.storage.local.remove("awaitingRitmCapture");
+
+        throw error;
+    }
+
+    logStep("SR FORM SUBMITTED — waiting for the site's own redirect to Cases...");
 }
 
 // =========================================================
@@ -826,3 +848,197 @@ chrome.runtime.onMessage.addListener(function (request, sender, sendResponse) {
 
     return true;
 });
+
+ 
+// =========================================================
+// LATEST RITM CAPTURE
+// =========================================================
+// Runs on every page load (the content script re-injects fresh
+// after the navigation to the Cases page). Only does anything if
+// the "awaitingRitmCapture" flag was set right before navigating
+// here from a successful submit.
+// =========================================================
+ 
+function getCardField(card, labelText) {
+ 
+    const paragraphs = card.querySelectorAll("p");
+ 
+    for (const p of paragraphs) {
+ 
+        const b = p.querySelector("b");
+ 
+        if (
+            b &&
+            b.textContent.trim().toLowerCase().startsWith(labelText.toLowerCase())
+        ) {
+ 
+            const span = p.querySelector("span.ng-binding") || p.querySelector("span");
+ 
+            if (span) return span.textContent.trim();
+ 
+            return p.textContent.replace(b.textContent, "").trim();
+        }
+    }
+ 
+    return null;
+}
+ 
+function extractLatestTicket(card) {
+
+    let ritmNumber = card.id || null;
+
+    if (!ritmNumber || !/^RITM\d+$/i.test(ritmNumber)) {
+        const text = card.textContent || "";
+        const match = text.match(/\bRITM\d+\b/);
+        ritmNumber = match ? match[0] : null;
+    }
+
+    const dateOpened =
+        getCardField(card, "Date Opened") ||
+        (() => {
+            const text = card.textContent || "";
+            const match = text.match(/\b\d{1,2}\/\d{1,2}\/\d{4}\b/);
+            return match ? match[0] : "";
+        })();
+
+    let shortDescription = null;
+
+    const fullDescSpan = card.querySelector?.(".description.hidden-md.hidden-lg");
+
+    if (fullDescSpan) {
+        shortDescription =
+            fullDescSpan.textContent
+                .replace(/^\s*Short Description:\s*/i, "")
+                .trim();
+    }
+
+    if (!shortDescription) {
+        const text = card.textContent || "";
+        const descMatch = text.match(/Short Description:\s*([\s\S]+)/i);
+
+        if (descMatch) {
+            shortDescription = descMatch[1].trim();
+        }
+    }
+
+    return {
+        ritmNumber,
+        dateOpened,
+        shortDescription
+    };
+}
+
+async function waitForLatestRitmCard(timeout = 60000) {
+    const start = Date.now();
+
+    while (Date.now() - start < timeout) {
+
+        // Main selector from your first successful run
+        let card =
+            document.querySelector(".ticketCard[id^='RITM']") ||
+            document.querySelector(".ticketCard") ||
+            document.querySelector("[id^='RITM']");
+
+        if (card) {
+            return card;
+        }
+
+        // Fallback: sometimes card exists later but without class
+        const possibleRitmElement = [...document.querySelectorAll("div, a, span, p")]
+            .find(el => /\bRITM\d+\b/.test(el.textContent || ""));
+
+        if (possibleRitmElement) {
+            return possibleRitmElement.closest(".ticketCard") || possibleRitmElement;
+        }
+
+        await sleep(1000);
+    }
+
+    throw new Error("Latest RITM card was not found on the Cases page.");
+}
+
+function sendRecordToLogger(record) {
+ 
+    return new Promise(resolve => {
+ 
+        chrome.runtime.sendMessage(
+            { action: "appendToLog", record: record },
+            response => resolve(response)
+        );
+    });
+}
+ 
+(async function checkForPendingRitmCapture() {
+
+    try {
+
+        const stored = await chrome.storage.local.get([
+            "awaitingRitmCapture",
+            "pendingDatasetLabel"
+        ]);
+
+        if (!stored || !stored.awaitingRitmCapture) return;
+
+        const datasetLabel = stored.pendingDatasetLabel || "";
+
+        // Give the Cases page more time to start rendering
+        await sleep(3000);
+
+        const card = await waitForLatestRitmCard(60000);
+
+        // Give Angular/ServiceNow some more time to fill inner text
+        await sleep(1500);
+
+        let ticket = extractLatestTicket(card);
+
+        // Fallback if extractLatestTicket() cannot read from card structure
+        if (!ticket.ritmNumber) {
+            const pageText = document.body.innerText || "";
+            const ritmMatch = pageText.match(/\bRITM\d+\b/);
+
+            if (ritmMatch) {
+                ticket.ritmNumber = ritmMatch[0];
+            }
+        }
+
+        if (!ticket.ritmNumber) {
+            throw new Error("RITM number was not found on the Cases page.");
+        }
+
+        const record = {
+            ritm: ticket.ritmNumber,
+            dataset: datasetLabel || "Unknown Dataset",
+            description: ticket.shortDescription || "",
+            dateOpened: ticket.dateOpened || ""
+        };
+
+        await sendRecordToLogger(record);
+
+        // Remove flag only after successful capture/send
+        await chrome.storage.local.remove([
+            "awaitingRitmCapture",
+            "pendingDatasetLabel"
+        ]);
+
+        alert(
+            "✅ SR Submitted!\n\n" +
+            "RITM: " + ticket.ritmNumber + "\n" +
+            "Dataset: " + (datasetLabel || "(unknown)") + "\n" +
+            "Date Opened: " + (ticket.dateOpened || "(unknown)") + "\n" +
+            "Short Description: " + (ticket.shortDescription || "(unknown)") + "\n\n" +
+            "Saving to your log file now."
+        );
+
+    }
+    catch (error) {
+
+        console.error("RITM capture failed:", error);
+
+        alert(
+            "SR was submitted, but fetching the latest RITM failed: " +
+            error.message +
+            "\n\nPlease wait until the Open Cases page fully loads, then refresh the page once."
+        );
+    }
+
+})();

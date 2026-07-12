@@ -446,16 +446,97 @@ const DATASETS = {
 
 };
 
-
 // =====================================================
 // BUTTON CLICK
 // =====================================================
 
-document.addEventListener("DOMContentLoaded", function () {
+document.addEventListener("DOMContentLoaded", async function () {
 
-    document.getElementById("fillButton").addEventListener("click", function () {
+    // Show whether a log file has already been set up
 
-        const datasetKey = document.getElementById("dataset").value;
+    const statusEl = document.getElementById("logFileStatus");
+
+    try {
+
+        const handle = await idbGet("logFileHandle");
+
+        statusEl.textContent = handle
+            ? ("Log file: " + handle.name)
+            : "Log file: not set up yet.";
+
+    } catch (error) {
+
+        statusEl.textContent = "Log file: could not check status.";
+    }
+
+    document.getElementById("setupLogFile").addEventListener("click", async function () {
+        try {
+            const handle = await window.showSaveFilePicker({
+                suggestedName: "SR_Log.csv",
+                types: [
+                    {
+                        description: "CSV file",
+                        accept: {
+                            "text/csv": [".csv"]
+                        }
+                    }
+                ]
+            });
+
+            let permission = await handle.queryPermission({
+                mode: "readwrite"
+            });
+
+            if (permission !== "granted") {
+                permission = await handle.requestPermission({
+                    mode: "readwrite"
+                });
+            }
+
+            if (permission !== "granted") {
+                alert("Permission was not granted. Please select the file again.");
+                return;
+            }
+
+            // Optional but recommended: initialize CSV if file is empty
+            let existingText = "";
+
+            try {
+                const file = await handle.getFile();
+                existingText = await file.text();
+            } catch (error) {
+                existingText = "";
+            }
+
+            if (!existingText.trim()) {
+                const writable = await handle.createWritable();
+                await writable.write("RITM,Dataset,Description,DateOpened\r\n");
+                await writable.close();
+            }
+
+            await idbSet("logFileHandle", handle);
+
+            statusEl.textContent = "Log file: " + handle.name;
+
+            alert(
+                "Log file set to \"" + handle.name + "\" successfully. " +
+                "New RITMs will be saved to this file."
+            );
+
+        } catch (error) {
+            if (error.name !== "AbortError") {
+                console.error("Could not set up log file:", error);
+                alert("Could not set up the log file: " + error.message);
+            }
+        }
+    });
+
+    document.getElementById("fillButton").addEventListener("click", async function () {
+
+        const datasetSelect = document.getElementById("dataset");
+        const datasetKey = datasetSelect.value;
+        const datasetLabel =
+            datasetSelect.options[datasetSelect.selectedIndex]?.text || "";
         const startDate = document.getElementById("startDate").value;
         const endDate = document.getElementById("endDate").value;
 
@@ -476,6 +557,65 @@ document.addEventListener("DOMContentLoaded", function () {
 
         const dataset = DATASETS[datasetKey];
 
+        // -------------------------------------------------
+        // Re-confirm log-file write permission WHILE this
+        // click is still a valid user gesture. FileSystem
+        // permissions drop after browser restart / idle
+        // eviction, and the auto-opened logger window has
+        // no user gesture of its own to re-request them.
+        // -------------------------------------------------
+        let canWriteLogFile = false;
+
+        try {
+            const handle = await idbGet("logFileHandle");
+
+            console.log("Handle exists?", !!handle, "Name:", handle?.name);
+
+            if (handle) {
+                let perm = await handle.queryPermission({
+                    mode: "readwrite"
+                });
+
+                console.log("queryPermission:", perm);
+
+                if (perm !== "granted") {
+                    perm = await handle.requestPermission({
+                        mode: "readwrite"
+                    });
+
+                    console.log("requestPermission:", perm);
+                }
+
+                if (perm === "granted") {
+                    canWriteLogFile = true;
+                    statusEl.textContent = "Log file: " + handle.name + " | Permission granted";
+                } else {
+                    statusEl.textContent = "Log file: " + handle.name + " | Permission not granted";
+
+                    alert(
+                        "Log file permission was not granted. The SR will still be " +
+                        "filled, but the RITM will NOT be saved to your CSV.\n\n" +
+                        "Tip: click \"Set Up Log File\" again and re-select the same file."
+                    );
+                }
+            } else {
+                statusEl.textContent = "Log file: not set up yet.";
+
+                alert(
+                    "No log file has been set up yet. Click \"Set Up Log File\" first " +
+                    "if you want the submitted RITM recorded to a CSV."
+                );
+            }
+        } catch (permErr) {
+            console.warn("Permission check failed:", permErr);
+
+            alert(
+                "Could not verify log file permission.\n\n" +
+                "The SR will still be filled, but the RITM may not be saved.\n\n" +
+                permErr.message
+            );
+        }
+
         chrome.tabs.query(
             {
                 active: true,
@@ -487,6 +627,8 @@ document.addEventListener("DOMContentLoaded", function () {
                     tabs[0].id,
                     {
                         action: "fillForm",
+
+                        datasetLabel: datasetLabel,
 
                         shortDescription: dataset.shortDescription,
 
