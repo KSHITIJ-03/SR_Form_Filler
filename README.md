@@ -1,0 +1,1 @@
+SR Form Filler is a JavaScript-based browser extension that automates Service Request creation. Users select a dataset and enter the required dates, after which the extension automatically fills and submits the SR form, captures the generated RITM number, and records the request details in an Excel-compatible CSV log.
